@@ -254,9 +254,9 @@ def draw_networkx(
         raise TypeError("Argument `edge_labels` must be a string, dictionary, or boolean.")
     if pos is not None and type(pos) not in (list, dict):
         raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
-    if not (nrows is None or type(nrows) == int and nrows > 0):
+    if nrows is not None and (type(nrows) != int or nrows < 1):
         raise ValueError("Argument `nrows` must be a positive integer.")
-    if not (ncols is None or type(ncols) == int and ncols > 0):
+    if ncols is not None and (type(ncols) != int or ncols < 1):
         raise ValueError("Argument `ncols` must be a positive integer or None.")
     if figsize is not None and type(figsize) != tuple:
         raise TypeError("Argument `figsize` must be a tuple.")

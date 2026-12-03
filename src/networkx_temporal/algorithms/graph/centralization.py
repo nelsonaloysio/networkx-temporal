@@ -91,7 +91,7 @@ def centralization(
         raise TypeError(
             f"Invalid `centrality` type ({type(centrality)}): expects a list or dictionary."
         )
-    if not (scalar is None or type(scalar) in (int, float, list, dict)):
+    if scalar is not None and type(scalar) not in (int, float, list, dict):
         raise TypeError(
             f"Invalid `scalar` type ({type(scalar)}): expects an int, float, list or dictionary."
         )

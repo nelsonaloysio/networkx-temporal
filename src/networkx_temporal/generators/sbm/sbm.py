@@ -91,7 +91,8 @@ def stochastic_block_model(
     :param multigraph: Allows parallel edges. Defaults to ``True``.
     :param isolates: Allows isolated nodes. Default is ``True``.
     :param selfloops: Allows self-loops. Defaults to ``False``.
-    :param create_using: Graph constructor to use.
+    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
+        as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph and requires ``B`` entries in ``[0, 1]``.
