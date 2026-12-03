@@ -7,7 +7,6 @@ import scipy.sparse as sp
 
 from ..generators import transition_node_memberships
 from ...classes.factory import empty_graph
-from ...classes.types import is_static_graph, is_temporal_graph
 from ...typing import Literal, TemporalGraph, StaticGraph
 
 try:
@@ -16,7 +15,7 @@ except ImportError:
     from networkx import from_scipy_sparse_matrix as from_scipy_sparse_array
 
 DISTRIBUTION = Literal["poisson", "bernoulli"]
-DISTRIBUTIONS = DISTRIBUTION.__args__
+DISTRIBUTIONS = list(DISTRIBUTION.__args__)
 
 
 def dynamic_stochastic_block_model(
@@ -151,15 +150,15 @@ def dynamic_stochastic_block_model(
         >>>
         >>> community = [[x for n, x in G.nodes(data="community")] for G in TG]
         >>>
-        >>> node_color = [[colors[x] for n, x in G.nodes(data="community")] for G in TG]
+        >>> node_colors = [[colors[x] for n, x in G.nodes(data="community")] for G in TG]
         >>>
-        >>> edge_color = [[colors[community[t][u]] if community[t][u] == community[t][v]
+        >>> edge_colors = [[colors[community[t][u]] if community[t][u] == community[t][v]
         ...                else "gray" for u, v in G.edges()] for t, G in enumerate(TG)]
         >>>
         >>> tx.draw(TG, figsize=(9, 2.5), layout="circular",
         ...         labels=True, node_size=120, font_size=9,
-        ...         temporal_node_color=node_color,
-        ...         temporal_edge_color=edge_color)
+        ...         temporal_node_color=node_colors,
+        ...         temporal_edge_color=edge_colors)
 
     .. image:: ../../assets/figure/generators/dynamic_stochastic_block_model.png
        :align: center
@@ -178,36 +177,48 @@ def dynamic_stochastic_block_model(
     :param t: Number of snapshots to generate.
     :param transition_matrix: Transition matrix used for snapshots.
         If unset, nodes do not transition communities over time.
+    :param fix_transition_prob: If ``True``, node transition probabilities refer
+        to the ground truth probabilities in every snapshot. Default is ``False``.
     :param directed: Whether edges are directed. Defaults to ``False``.
     :param multigraph: Allows parallel edges. Defaults to ``True``.
     :param isolates: Allows isolated nodes. Default is ``True``.
         If ``False``, isolates are removed from each snapshot; remaining nodes keep their
         indices, matching positions in ``z`` and ``d``.
     :param selfloops: Allows self-loops. Default is ``False``.
-    :param create_using: Graph constructor to use.
-    :param fix_transition_prob: If ``True``, node transition probabilities refer
-        to the ground truth probabilities in every snapshot. Default is ``False``.
+    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
+        as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph and requires ``B`` entries in ``[0, 1]``.
-    :param sparse: Whether to build each snapshot from a sparse adjacency matrix.
-        Deprecated and will be removed in future versions.
+    :param sparse: Whether to build each snapshot from a sparse adjacency matrix. Only used if
+        ``distribution='bernoulli'``; Poisson snapshots are always sampled as edge lists in
+        :math:`O(n + m)` time and memory. Deprecated and will be removed in future versions.
     :param seed: Random number generator state.
 
     :note: Alias to :func:`~networkx_temporal.generators.dynamic_sbm`.
     """
-    if not (t is None or (type(t) == int and t > 0)):
+    if t is not None and (type(t) != int or t < 1):
         raise ValueError("Number of snapshots `t` must be a positive integer.")
-    if create_using is not None:
-        if not is_static_graph(create_using) and not is_temporal_graph(create_using):
-            raise TypeError("Expected a static or temporal graph object for `create_using`.")
-        if not multigraph is None and directed is None:
-            raise ValueError(
-                "Parameters `multigraph` and `directed` are exclusive with `create_using`."
-            )
     if sparse is not None:
         warn("Parameter `sparse` is deprecated and will be removed in future versions.",
              DeprecationWarning)
+
+    if create_using is not None and (directed is not None or multigraph is not None):
+        raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
+    if type(create_using) is type:
+        create_using = create_using()
+
+    if create_using is not None:
+        directed = create_using.is_directed()
+        multigraph = create_using.is_multigraph()
+    if multigraph is None:
+        multigraph = True
+    if directed is None:
+        directed = True if d_out is not None else False
+
+    create_using = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")
+    if d_out is not None and not directed:
+        raise ValueError("Argument `d_out` requires a `directed` graph or `create_using` if set.")
 
     # Block matrix as a dense float array (k x k, always small).
     B = B.toarray() if sp.issparse(B) else np.asarray(B, dtype=float)
@@ -242,26 +253,7 @@ def dynamic_stochastic_block_model(
 
     deg = d
     if d is not None and (len(z) != len(d) or (d_out is not None and len(d) != len(d_out))):
-        raise ValueError("Communities `z` length differs from degree vectors `deg` or `deg_out`.")
-
-    if directed is None:
-        directed = (
-            (True if d_out is not None else False)
-            if create_using is None
-            else create_using.is_directed()
-        )
-
-    if multigraph is None:
-        multigraph = (
-            True
-            if create_using is None
-            else create_using.is_multigraph()
-        )
-
-    # Static graph constructor.
-    create_using = getattr(
-        nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph"
-    )
+        raise ValueError("Communities `z` length differs from degree vectors `d` or `d_out`.")
 
     # Node in- and out-degree vectors.
     if deg is not None:
@@ -274,67 +266,78 @@ def dynamic_stochastic_block_model(
         theta_in = d_in / np.sqrt(np.sum(d_in))
         theta_out = d_out / np.sqrt(np.sum(d_out))
 
-    # Generate snapshots.
     TG = empty_graph(directed=directed, multigraph=multigraph)
+    seeds = np.random.SeedSequence(seed).spawn(t or 1)
 
-    for ti in range(t or 1):
-        rng = np.random.default_rng(seed + ti if seed is not None else None)
+    for ti, ss in enumerate(seeds):
+        edge_seed, transition_seed = ss.spawn(2)
+        rng = np.random.default_rng(edge_seed)
 
         # Transition nodes to communities based on current or initial memberships.
         if ti > 0 and tau is not None:
             communities = transition_node_memberships(
                 communities=z if fix_transition_prob else communities,
                 transition_matrix=tau,
-                seed=seed + ti if seed is not None else None
+                seed=transition_seed,
             )
 
         comm = np.asarray(communities)
 
-        # Rate/probability matrix P[i, j] = B[z_i, z_j], i.e. Θ_out · C · B · C^T · Θ_in.
-        # Since C is one-hot, the matrix product is a block gather (avoids forming C explicitly).
-        P = B[np.ix_(comm, comm)].astype(float, copy=True)
-
-        # Remove self-loops if specified.
-        if not selfloops:
-            np.fill_diagonal(P, 0.0)
-        # Take upper triangle for undirected graphs (one draw per unordered pair).
-        if not directed:
-            P = np.triu(P)
-        # Degree-correction factors (fixed expected degrees, not per-snapshot degrees).
-        if deg is not None:
-            P *= theta_out[:, None]
-            P *= theta_in[None, :]
-
-        # Rescale so the expected edge count matches the target degree sum.
-        total_expected_edges = float(P.sum())
+        # Target number of edges for the degree-corrected model.
         if deg is not None:
             total_target_edges = float(np.sum(d_out)) if directed else float(np.sum(d_in)) / 2.0
         else:
-            total_target_edges = total_expected_edges
-        scaling_factor = 0.0 if total_expected_edges <= 0 else (
-            total_target_edges / total_expected_edges)
-        P *= scaling_factor
+            total_target_edges = None
 
-        # Sample the adjacency matrix from the chosen distribution.
         if distribution == "poisson":
-            A = rng.poisson(P)
+            # Sparse sampler: O(n + m) time and memory, same distribution as a dense draw.
+            src, dst = _sample_poisson_edges(
+                B, comm,
+                a=theta_out if deg is not None else None,
+                b=theta_in if deg is not None else None,
+                directed=directed,
+                selfloops=selfloops,
+                total_target_edges=total_target_edges,
+                rng=rng,
+            )
+            # Simple graphs collapse parallel edges on insertion.
+            G = create_using()
+            G.add_nodes_from(range(comm.size))
+            G.add_edges_from(zip(src.tolist(), dst.tolist()), weight=1)
+
         elif distribution == "bernoulli":
+            # Dense sampler: O(n^2) per snapshot, as Bernoulli edges do not split by block.
+            # Probability matrix P[i, j] = B[z_i, z_j]; since C is one-hot, C · B · C^T is a
+            # block gather (avoids forming C explicitly).
+            P = B[np.ix_(comm, comm)]
+
+            # Remove self-loops if specified.
+            if not selfloops:
+                np.fill_diagonal(P, 0.0)
+            # Take upper triangle for undirected graphs (one draw per unordered pair).
+            if not directed:
+                P = np.triu(P)
+            # Degree-correction factors (fixed expected degrees, not per-snapshot degrees).
+            if deg is not None:
+                P *= theta_out[:, None]
+                P *= theta_in[None, :]
+
+            # Rescale so the expected edge count matches the target degree sum.
+            if total_target_edges is not None:
+                total_expected_edges = float(P.sum())
+                P *= 0.0 if total_expected_edges <= 0 else (
+                    total_target_edges / total_expected_edges)
+
             np.clip(P, 0.0, 1.0, out=P)
             A = rng.binomial(1, P)
 
-        # Collapse parallel edges for simple graphs.
-        if not multigraph:
-            A = np.minimum(A, 1)
-
-        # Build the snapshot graph from the adjacency matrix.
-        if sparse:
-            # NOTE: CSR from dense array stores no explicit zeros.
-            A = sp.csr_matrix(A)
-            G = from_scipy_sparse_array(A, parallel_edges=multigraph, create_using=create_using)
-        else:
-            G = nx.from_numpy_array(A, parallel_edges=multigraph, create_using=create_using)
-
-        G = nx.relabel_nodes(G, mapping={n: int(n) for n in G.nodes()})
+            # Build the snapshot graph from the adjacency matrix.
+            if sparse:
+                # NOTE: CSR from dense array stores no explicit zeros.
+                A = sp.csr_matrix(A)
+                G = from_scipy_sparse_array(A, parallel_edges=False, create_using=create_using)
+            else:
+                G = nx.from_numpy_array(A, parallel_edges=False, create_using=create_using)
         nx.set_node_attributes(
             G,
             {n: int(comm[n]) for n in G.nodes()},
@@ -348,8 +351,106 @@ def dynamic_stochastic_block_model(
     return TG
 
 
-def dynamic_sbm(*args, **kwargs) -> TemporalGraph:
-    """ Generates a dynamic stochastic block model graph.
-    Alias to :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`.
+def _sample_poisson_edges(
+    W: np.ndarray,
+    comm: np.ndarray,
+    a: Optional[np.ndarray],
+    b: Optional[np.ndarray],
+    directed: bool,
+    selfloops: bool,
+    total_target_edges: Optional[float],
+    rng: np.random.Generator,
+):
+    """ Samples edge lists with independent Poisson counts of rate ``W[z_i, z_j] * a_i * b_j``
+    per node pair: ordered pairs ``i != j`` if directed, unordered pairs ``i < j`` otherwise,
+    and ``i == j`` if self-loops are allowed. If ``total_target_edges`` is set, rates are
+    rescaled so the expected number of edges matches it.
+
+    By Poisson splitting, drawing one count per block pair ``(r, s)`` with rate
+    ``W[r, s] * sum(a[r]) * sum(b[s])`` and assigning each edge endpoints in proportion to
+    ``a`` and ``b`` is equivalent to drawing every node pair independently, in
+    :math:`O(n + m + k^2)` time and memory instead of :math:`O(n^2)`.
     """
+    n, k = comm.size, W.shape[0]
+    a = np.ones(n) if a is None else np.asarray(a, dtype=float)
+    b = np.ones(n) if b is None else np.asarray(b, dtype=float)
+
+    # Node weight totals per block, and per-node self-pair rates.
+    A = np.bincount(comm, weights=a, minlength=k)
+    Bw = np.bincount(comm, weights=b, minlength=k)
+    self_rate = W[comm, comm] * a * b
+
+    # Expected counts per block pair. Undirected: one draw per unordered block pair, and half
+    # the rate within blocks, as ordered draws visit each unordered node pair twice.
+    # Nodes grouped by block, computed once for both endpoint draws.
+    node_order = np.argsort(comm, kind="stable")
+    node_bounds = np.searchsorted(comm[node_order], np.arange(k + 1))
+    members = [node_order[node_bounds[r]:node_bounds[r + 1]] for r in range(k)]
+
+    rate = W * np.outer(A, Bw)
+    if not directed:
+        rate = np.triu(rate)
+        rate[np.diag_indices(k)] /= 2.0
+
+    # Expected edges: self-pairs drawn within blocks are always discarded if undirected
+    # (self-loops are drawn separately with full rate), and if directed only without self-loops.
+    total = rate.sum()
+    if not directed:
+        total += self_rate.sum() * (1.0 if selfloops else 0.0) - self_rate.sum() / 2.0
+    elif not selfloops:
+        total -= self_rate.sum()
+
+    if total_target_edges is not None:
+        scale = 0.0 if total <= 0 else total_target_edges / total
+        rate *= scale
+        self_rate *= scale
+
+    # Number of edges per block pair, then source and target blocks for every edge.
+    M = rng.poisson(rate)
+    r, s = np.nonzero(M)
+    counts = M[r, s]
+    src = _draw_nodes(np.repeat(r, counts), members, a, rng)
+    dst = _draw_nodes(np.repeat(s, counts), members, b, rng)
+
+    # Discard self-pairs drawn within blocks (undirected: always; directed: if not allowed).
+    if not directed or not selfloops:
+        keep = src != dst
+        src, dst = src[keep], dst[keep]
+
+    # Undirected self-loops, with the same rate as the diagonal of a dense draw.
+    if not directed and selfloops:
+        loops = np.repeat(np.arange(n), rng.poisson(self_rate))
+        src, dst = np.concatenate([src, loops]), np.concatenate([dst, loops])
+
+    return src, dst
+
+
+def _draw_nodes(
+    blocks: np.ndarray,
+    members: List[np.ndarray],
+    w: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """ Draws one node per entry of ``blocks``, among that block's ``members``, in
+    proportion to their weights ``w`` (inverse-CDF sampling). """
+    out = np.empty(blocks.size, dtype=np.int64)
+    order = np.argsort(blocks, kind="stable")
+    bounds = np.searchsorted(blocks[order], np.arange(len(members) + 1))
+
+    for r, nodes in enumerate(members):
+        lo, hi = bounds[r], bounds[r + 1]
+        if hi == lo:
+            continue
+        # Nodes with zero weight never receive edges.
+        nodes = nodes[w[nodes] > 0]
+        cdf = np.cumsum(w[nodes])
+        x = rng.random(hi - lo) * cdf[-1]
+        j = np.minimum(np.searchsorted(cdf, x, side="right"), nodes.size - 1)
+        out[order[lo:hi]] = nodes[j]
+
+    return out
+
+
+def dynamic_sbm(*args, **kwargs) -> TemporalGraph:
     return dynamic_stochastic_block_model(*args, **kwargs)
+dynamic_sbm.__doc__ = dynamic_stochastic_block_model.__doc__ + "\n:meta private:"
