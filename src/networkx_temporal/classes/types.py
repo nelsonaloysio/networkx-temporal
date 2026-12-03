@@ -93,8 +93,8 @@ def is_static_graph(obj: Any) -> bool:
     :param obj: Object to check.
     """
     return (
-        isinstance(obj, (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph))
-        and not is_temporal_graph(obj)
+        not is_temporal_graph(obj)
+        and isinstance(obj, (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph))
     )
 
 
@@ -109,12 +109,8 @@ def is_temporal_graph(obj: Any) -> bool:
 
     :param obj: Object to check.
     """
-    from . import (
-        TemporalABC, TemporalGraph, TemporalDiGraph, TemporalMultiGraph, TemporalMultiDiGraph
-    )
-    return isinstance(obj, (
-        TemporalABC, TemporalGraph, TemporalDiGraph, TemporalMultiGraph, TemporalMultiDiGraph)
-    )
+    from . import TemporalABC
+    return isinstance(obj, TemporalABC)
 
 
 def is_unrolled_graph(UTG: StaticGraph) -> bool:
@@ -127,7 +123,7 @@ def is_unrolled_graph(UTG: StaticGraph) -> bool:
     :param object UTG: Static graph object.
     """
     if not is_static_graph(UTG):
-        raise False
+        return False
 
     for node in UTG.nodes():
         if "_" not in str(node):
