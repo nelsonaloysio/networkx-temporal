@@ -51,15 +51,13 @@ def read_graph(
 
         if frmt is None:
             raise ValueError("Missing extension format to read graph in file name or `format`.")
-        if not (type(frmt) == str or callable(frmt)):
-            raise TypeError(f"Argument `format` expects a string or callable, received: {type(frmt)}.")
+        if type(frmt) != str and not callable(frmt):
+            raise TypeError(f"Argument `frmt` expects a string or callable, not {type(frmt)}.")
         if func is None:
-            raise ValueError(f"Extension '{frmt}' is not supported by NetworkX. Supported formats: "
+            raise ValueError(f"Extension '{frmt}' is not among supported NetworkX formats: "
                              f"{[f[5:] for f in dir(nx) if f.startswith('read_')]}")
 
         return func(file, **kwargs)
-
-    path = _get_filepath(file)
 
     if type(file) == str and osp.isdir(file):
         raise FileNotFoundError("Argument `file` must be a file path or object, not a directory.")
@@ -73,7 +71,6 @@ def read_graph(
             f"Buffer must be binary, "
             f"received {type(file)} but expected {BytesIO}."
         )
-
     if type(file) == bytes:
         file = BytesIO(file)
 

@@ -58,22 +58,13 @@ def from_pandas(
     :param target: Column name for the target nodes. Default is ``'target'``.
     :param directed: If ``True``, returns a directed graph. Default is ``False``.
     :param multigraph: If ``True``, returns a multigraph. Default is ``True``.
-    :param create_using: Graph constructor to use.
+    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
+        as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param edge_attr: Edge attribute key or boolean to load into graph. Default is ``True``.
     :param edge_key: Edge key attribute name for multigraphs. Default is ``None``.
     """
-    if not (directed is None or type(directed) == bool):
-        raise TypeError(f"Argument `directed` expects a boolean, received: {type(directed)}.")
-    if not (multigraph is None or type(multigraph) == bool):
-        raise TypeError(f"Argument `multigraph` expects a boolean, received: {type(multigraph)}.")
-    if not (create_using is None or is_temporal_graph(create_using) or is_static_graph(create_using)):
-        raise TypeError(
-            f"Argument `create_using` expects a NetworkX static or temporal graph, "
-            f"received: {type(create_using)}."
-        )
-    if not (create_using is None or (directed is None and multigraph is None)):
-        raise ValueError("Arguments `directed` and `multigraph` are exclusive with `create_using`.")
-
+    if create_using is not None and (directed is not None or multigraph is not None):
+        raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
     if type(create_using) is type:
         create_using = create_using()
     if create_using is not None:

@@ -54,7 +54,7 @@ def generate_block_matrix(
     :param p: Edge probability among nodes in the same community.
     :param q: Edge probability among nodes in different communities.
     """
-    if not (type(k) == int and k > 1):
+    if type(k) is not int or k <= 1:
         raise ValueError("Communities `k` must be an integer larger than 1.")
     if type(p) == float and not 0 <= p <= 1:
         raise ValueError("Diagonal `p` must be a float or list of floats between 0 and 1.")
@@ -83,7 +83,7 @@ def generate_block_matrix(
 
 
 def generate_community_vector(
-    nodes: Union[int, list] = None,
+    nodes: Union[int, list],
     k: Optional[int] = None,
     shuffle: Optional[bool] = False,
     seed: Optional[int] = None,
@@ -135,7 +135,7 @@ def generate_community_vector(
     """
     n = nodes
 
-    if nodes is None:
+    if n is None:
         raise ValueError("Argument `nodes` must be provided.")
     if type(n) == int and k is None:
         raise ValueError("If `nodes` is an integer, `k` (number of communities) must be provided.")

@@ -162,7 +162,8 @@ class TemporalABC(metaclass=ABCMeta):
 
     @property
     def graph(self) -> dict:
-        """ The ``graph`` property of the temporal graph. Preserved on :func:`~networkx_temporal.classes.TemporalGraph.to_static` conversion.
+        """ The ``graph`` property of the temporal graph. Preserved on
+        :func:`~networkx_temporal.classes.TemporalGraph.to_static` conversion.
         """
         self._graph = self.__dict__.get("_graph") or {}
         return self._graph
@@ -655,13 +656,10 @@ class TemporalABC(metaclass=ABCMeta):
             G = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")()
 
         if type(index) != int:
-            raise TypeError(
-                f"Index must be an integer, received: {type(index)}."
-            )
-        if not (type(G) in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph)):
-            raise TypeError(
-                (f"Input must be a static NetworkX graph, received: {type(G)}.")
-            )
+            raise TypeError(f"Index must be an integer, received: {type(index)}.")
+        if type(G) not in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph):
+            raise TypeError((f"Input must be a static NetworkX graph, received: {type(G)}."))
+
         if G.is_directed() != directed:
             raise ValueError(
                 f"Received a{' directed' if G.is_directed() else 'n undirected'} graph, "

@@ -62,7 +62,7 @@ def compose_all(
 
     static = all(is_static_graph(g) for g in graphs)
     temporal = all(is_temporal_graph(g) for g in graphs)
-    if not (static or temporal):
+    if static is False and temporal is False:
         raise NetworkXError("All inputs must be either temporal or static NetworkX graphs.")
 
     all_digraph = all(g.is_directed() for g in graphs)
@@ -93,7 +93,7 @@ def create_empty_copy(
     :param object graph: :class:`~networkx_temporal.classes.TemporalGraph`
         or static NetworkX graph object.
     """
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
     if is_static_graph(graph):
         return nx.create_empty_copy(graph)
@@ -158,7 +158,7 @@ def from_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalG
     """
     from . import TemporalGraph, TemporalDiGraph
 
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
 
     if not graph.is_multigraph():
@@ -200,7 +200,7 @@ def to_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGra
     """
     from . import TemporalMultiGraph, TemporalMultiDiGraph
 
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Argument `graph` must be either a temporal or NetworkX graph object.")
 
     if graph.is_multigraph():
@@ -239,7 +239,7 @@ def relabel_nodes(
     :param copy: Whether to return a new graph object (default) or modify
         the input graph in place.
     """
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
     if is_static_graph(graph):
         return nx.relabel_nodes(graph, mapping, copy=copy)
@@ -261,7 +261,7 @@ def set_edge_attributes(
         (applied to all snapshots), or a list of such values (one per snapshot).
     :param name: The edge attribute key.
     """
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
     if is_static_graph(graph):
         nx.set_edge_attributes(graph, name=name, values=values)
@@ -283,7 +283,7 @@ def set_node_attributes(
         (applied to all snapshots), or a list of such values (one per snapshot).
     :param name: The node attribute key.
     """
-    if not (is_temporal_graph(graph) or is_static_graph(graph)):
+    if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
 
     if is_static_graph(graph):

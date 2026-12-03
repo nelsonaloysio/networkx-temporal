@@ -31,21 +31,13 @@ def to_snap(
         ]
 
     if type(node_id) != str:
-        raise TypeError(
-            f"Node identifier must be a string, received: {type(node_id)}."
-        )
+        raise TypeError(f"Node identifier must be a string, received: {type(node_id)}.")
     if node_attrs is not None and type(node_attrs) not in (bool, list):
-        raise TypeError(
-            f"Node attributes expects a boolean or list, received: {type(node_attrs)}."
-        )
+        raise TypeError(f"`node_attrs` expects a boolean or list, received: {type(edge_attrs)}.")
     if edge_attrs is not None and type(edge_attrs) not in (bool, list):
-        raise TypeError(
-            f"Edge attributes expects a boolean or list, received: {type(edge_attrs)}."
-        )
-    if not (type(node_attrs) != list or node_id not in node_attrs):
-        raise ValueError(
-            f"Node identifier ('{node_id}') cannot be included as a node attribute."
-        )
+        raise TypeError(f"`edge_attrs` expects a boolean or list, received: {type(edge_attrs)}.")
+    if type(node_attrs) is list and node_id in node_attrs:
+        raise ValueError(f"`node_id` ('{node_id}') cannot be included within `node_attrs`.")
 
     directed = graph.is_directed()
     multigraph = graph.is_multigraph()
