@@ -3,9 +3,10 @@ from typing import Optional
 import networkx as nx
 
 from .abc import TemporalABC, NX_CACHED_PROP
+from .graph import TemporalGraph
 
 
-class TemporalDiGraph(TemporalABC, nx.DiGraph if NX_CACHED_PROP else object):
+class TemporalDiGraph(TemporalGraph, nx.DiGraph if NX_CACHED_PROP else object):
     """ Creates a temporal directed graph. Does not allow parallel edges among node pairs.
 
     It inherits a static NetworkX `DiGraph
@@ -27,4 +28,4 @@ class TemporalDiGraph(TemporalABC, nx.DiGraph if NX_CACHED_PROP else object):
     :note: Documentation on inherited methods is available only if ``networkx>=2.8.1``.
     """
     def __init__(self, t: Optional[int] = None):
-        super().__init__(t=t, create_using=nx.DiGraph)
+        TemporalABC.__init__(self, t=t, create_using=nx.DiGraph)

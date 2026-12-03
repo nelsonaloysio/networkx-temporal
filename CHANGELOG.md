@@ -17,6 +17,8 @@
 
 ### Changed
 - Automatic device selection based on `NX_GPU_AUTOCONFIG` for adjacency matrix transformations.
+- Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
+- Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
 - Generator `dynamic_stochastic_block_model` keep original node IDs if `isolates=False`.
 - Generators now employ `numpy.random.default_rng` instead of a global seed number; outputs differ.
