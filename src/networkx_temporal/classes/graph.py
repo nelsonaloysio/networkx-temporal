@@ -2,10 +2,10 @@ from typing import Optional
 
 import networkx as nx
 
-from .abc import TemporalABC
+from .abc import TemporalABC, NX_CACHED_PROP
 
 
-class TemporalGraph(TemporalABC, nx.Graph if nx.__version__ >= "2.8.1" else object):
+class TemporalGraph(TemporalABC, nx.Graph if NX_CACHED_PROP else object):
     """ Creates a temporal undirected graph. Does not allow parallel edges among node pairs.
 
     It inherits a static NetworkX `Graph

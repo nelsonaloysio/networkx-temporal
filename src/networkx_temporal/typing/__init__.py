@@ -16,20 +16,15 @@ Type hints exclusively used in function definitions.
 .. rubric:: Note
 
 Type hints are used to specify the type of arguments and return values in function definitions
-only, and may not be used to check an object type at runtime, as demonstrated in the example below.
-
-.. code-block:: python
+only, raising a ``TypeError`` if used to check if an object is an instance of the class as in
+the example below.
 
     >>> from networkx_temporal import TemporalGraph
     >>> from networkx_temporal.typing import TemporalGraph as TemporalGraphType
     >>>
     >>> TG = TemporalGraph()
-    >>> isinstance(TG, TemporalGraph), isinstance(TG, TemporalGraphType)
-
-    (True, False)
-
-Note that on Python 3.11 and later, the second ``isinstance`` call above raises a ``TypeError``
-instead.
+    >>> isinstance(TG, TemporalGraph)      # return True
+    >>> isinstance(TG, TemporalGraphType)  # raises TypeError exception
 
 .. note::
 

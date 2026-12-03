@@ -2,10 +2,10 @@ from typing import Optional
 
 import networkx as nx
 
-from .abc import TemporalABC
+from .abc import TemporalABC, NX_CACHED_PROP
 
 
-class TemporalMultiDiGraph(TemporalABC, nx.MultiDiGraph if nx.__version__ >= "2.8.1" else object):
+class TemporalMultiDiGraph(TemporalABC, nx.MultiDiGraph if NX_CACHED_PROP else object):
     """ Creates a temporal directed multigraph. Allows parallel edges among the same pair of nodes.
 
     It inherits a static NetworkX `MultiDiGraph
