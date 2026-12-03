@@ -125,7 +125,7 @@ def generate_community_vector(
         >>> z = tx.generators.generate_community_vector(nodes=10, k=2, shuffle=True, seed=0)
         >>> print(z)
 
-        [1 0 1 0 1 1 0 1 0 0 0 1 0 0 1 1 0 0 1 1]
+        array([0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1])
 
     :param nodes: An ``int`` with the number of nodes per community
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -153,9 +153,8 @@ def generate_community_vector(
     )
 
     if shuffle:
-        if seed is not None:
-            np.random.seed(seed)
-        np.random.shuffle(community_vector)
+        rng = np.random.default_rng(seed)
+        rng.shuffle(community_vector)
     else:
         community_vector = np.sort(community_vector)
 
@@ -201,12 +200,12 @@ def generate_community_matrix(
         >>> Z = tx.generators.generate_community_matrix(nodes=3, k=2, shuffle=False)
         >>> print(Z)
 
-        [[1. 0.]
-         [1. 0.]
-         [1. 0.]
-         [0. 1.]
-         [0. 1.]
-         [0. 1.]]
+        array([[1., 0.],
+               [1., 0.],
+               [1., 0.],
+               [0., 1.],
+               [0., 1.],
+               [0., 1.]])
 
     :param nodes: An ``int`` with the number of nodes per community
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -335,22 +334,21 @@ def generate_degree_vector(
 
     indx = 0
     for i, num in enumerate(nodes):
-        if seed is not None:
-            np.random.seed(seed + i)
+        rng = np.random.default_rng(seed + i if seed is not None else None)
         if alpha:
             # Sample from a power-law (Zipf) distribution.
-            d = np.random.zipf(alpha, num)
+            d = rng.zipf(alpha, num)
             d = np.clip(d, d_min, d_max)
             d = np.array(d, dtype=int)
         elif phi:
             # Sample from a normal distribution.
             mean = mu or (d_min + d_max) / 2
             std_dev = (d_max - d_min) / phi
-            d = np.random.normal(mean, std_dev, num)
+            d = rng.normal(mean, std_dev, num)
             d = np.clip(d, d_min, d_max).astype(int)
         else:
             # Sample from a uniform distribution.
-            d = np.array([np.random.randint(d_min, d_max + 1) for _ in range(num)])
+            d = np.array([rng.integers(d_min, d_max + 1) for _ in range(num)])
 
         # Degree vectors do not return sorted.
         if shuffle is False:
@@ -521,6 +519,13 @@ def transition_node_memberships(
     :param seed: Random seed for reproducibility. Optional.
     """
     communities = np.array(communities)
+    transition_matrix = np.array(transition_matrix, dtype=float)
+
+    if np.any(transition_matrix < 0):
+        raise ValueError("Transition matrix must be non-negative.")
+    if np.any(transition_matrix.sum(axis=1) <= 0):
+        raise ValueError("Transition matrix rows must have positive sums.")
+
     transition_matrix = np.array(transition_matrix)
     transition_matrix /= transition_matrix.sum(axis=1, keepdims=True)
 
@@ -544,13 +549,12 @@ def transition_node_memberships(
             f"the number of communities ({num_clusters})."
         )
 
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     # Transition community vector (hard clustering).
     if communities.ndim == 1:
         return np.array([
-            np.random.choice(set_clusters, p=transition_matrix[communities[i]])
+            rng.choice(set_clusters, p=transition_matrix[communities[i]])
             for i in range(num_vertices)
         ])
 
@@ -559,6 +563,6 @@ def transition_node_memberships(
     p /= p.sum(axis=1, keepdims=True)
 
     return np.array([
-        np.random.choice(set_clusters, p=p[i])
+        rng.choice(set_clusters, p=p[i])
         for i in range(num_vertices)
     ])
