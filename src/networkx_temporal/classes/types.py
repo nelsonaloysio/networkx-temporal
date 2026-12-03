@@ -107,14 +107,18 @@ def is_temporal_graph(obj: Any) -> bool:
     :class:`~networkx_temporal.classes.TemporalMultiGraph`,
     :class:`~networkx_temporal.classes.TemporalMultiDiGraph`.
 
+    Returns ``False`` for objects inheriting
+    :class:`~networkx_temporal.classes.TemporalABC`
+    only.
+
     :param obj: Object to check.
     """
-    from . import TemporalABC
-    return isinstance(obj, TemporalABC)
+    from . import TemporalGraph
+    return isinstance(obj, TemporalGraph)
 
 
 def is_unrolled_graph(UTG: StaticGraph) -> bool:
-    """ Returns ``True`` if graph is an unrolled static graph.
+    """ Returns ``True`` if graph is an unrolled graph.
 
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of

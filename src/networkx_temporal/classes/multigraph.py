@@ -3,9 +3,10 @@ from typing import Optional
 import networkx as nx
 
 from .abc import TemporalABC, NX_CACHED_PROP
+from .graph import TemporalGraph
 
 
-class TemporalMultiGraph(TemporalABC, nx.MultiGraph if NX_CACHED_PROP else object):
+class TemporalMultiGraph(TemporalGraph, nx.MultiGraph if NX_CACHED_PROP else object):
     """ Creates a temporal undirected multigraph. Allows parallel edges among the same pair of nodes.
 
     It inherits a static NetworkX `MultiGraph
@@ -27,4 +28,4 @@ class TemporalMultiGraph(TemporalABC, nx.MultiGraph if NX_CACHED_PROP else objec
     :note: Documentation on inherited methods is available only if ``networkx>=2.8.1``.
     """
     def __init__(self, t: Optional[int] = None):
-        super().__init__(t=t, create_using=nx.MultiGraph)
+        TemporalABC.__init__(self, t=t, create_using=nx.MultiGraph)
