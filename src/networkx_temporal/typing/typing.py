@@ -1,75 +1,51 @@
-from sys import version_info
-assert version_info.major == 3
+import sys
+from typing import Union, TYPE_CHECKING
 
-try:
+if sys.version_info >= (3, 8):
     from typing import Literal
-except ImportError: # Python < 3.8
+else:  # Python 3.7
     from typing import _GenericAlias, _SpecialForm
     class _LiteralForm(_SpecialForm, _root=True):
         def __repr__(self):
             return "typing_extensions." + self._name
         def __getitem__(self, parameters):
             return _GenericAlias(self, parameters)
-    Literal = _LiteralForm("Literal", doc="typing_extensions.Literal")
+    Literal = _LiteralForm("Literal", doc="Type for ``typing.Literal`` with Python 3.7 support.")
 
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
+    from networkx import Graph as StaticGraph
+    from ..classes import (
+        TemporalGraph,
+        TemporalDiGraph,
+        TemporalMultiGraph,
+        TemporalMultiDiGraph,
+    )
 
-class _FigureType:
-    def __repr__(self):
-        return "Figure"
-_FigureType = _FigureType()
-
-
-class _StaticGraphType:
-    def __repr__(self):
-        return "StaticGraph"
-_StaticGraphType = _StaticGraphType()
-
-
-class _TemporalGraphType:
-    def __repr__(self):
-        return "TemporalGraph"
-_TemporalGraphType = _TemporalGraphType()
-
-
-class _TemporalDiGraphType:
-    def __repr__(self):
-        return "TemporalDiGraph"
-_TemporalDiGraphType = _TemporalDiGraphType()
-
-
-class _TemporalMultiGraphType:
-    def __repr__(self):
-        return "TemporalMultiGraph"
-_TemporalMultiGraphType = _TemporalMultiGraphType()
-
-
-class _TemporalMultiDiGraphType:
-    def __repr__(self):
-        return "TemporalMultiDiGraph"
-_TemporalMultiDiGraphType = _TemporalMultiDiGraphType()
-
-
-if version_info.minor >= 11:
-    from typing import TypeAlias
-    Figure: TypeAlias = _FigureType
-    StaticGraph: TypeAlias = _StaticGraphType
-    TemporalGraph: TypeAlias = _TemporalGraphType
-    TemporalDiGraph: TypeAlias = _TemporalDiGraphType
-    TemporalMultiGraph: TypeAlias = _TemporalMultiGraphType
-    TemporalMultiDiGraph: TypeAlias = _TemporalMultiDiGraphType
 else:
-    Figure = type(_FigureType)
-    StaticGraph = type(_StaticGraphType)
-    TemporalGraph = type(_TemporalGraphType)
-    TemporalDiGraph = type(_TemporalDiGraphType)
-    TemporalMultiGraph = type(_TemporalMultiGraphType)
-    TemporalMultiDiGraph = type(_TemporalMultiDiGraphType)
+    class _Placeholder:
+        """Runtime stand-in for a type, used only in annotations."""
+        def __init__(self, name, doc):
+            self._name = name
+            self.__doc__ = doc
+        def __call__(self, *args, **kwargs):
+            raise TypeError(f"{self._name!r} is a type placeholder and cannot be instantiated.")
+        def __repr__(self):
+            return self._name
+        def __or__(self, other):
+            return Union[self, other]
+        def __ror__(self, other):
+            return Union[other, self]
 
-classes = "networkx_temporal.classes"
-Literal.__doc__ = "Type for ``typing.Literal`` with Python 3.7 support."
-Figure.__doc__ = "Type for ``matplotlib.figure.Figure`` objects."
-StaticGraph.__doc__ = "Type for ``networkx`` static graph objects."
-TemporalGraph.__doc__ = f"Type for :class:`~{classes}.TemporalGraph` objects."
-TemporalDiGraph.__doc__ = f"Type for :class:`~{classes}.TemporalDiGraph` objects."
-TemporalMultiGraph.__doc__ = f"Type for :class:`~{classes}.TemporalMultiGraph` objects."
-TemporalMultiDiGraph.__doc__ = f"Type for :class:`~{classes}.TemporalMultiDiGraph` objects."
+    Figure = _Placeholder("Figure",
+        "Type for ``matplotlib.figure.Figure`` objects.")
+    StaticGraph = _Placeholder("StaticGraph",
+        "Type for ``networkx`` static graph objects.")
+    TemporalGraph = _Placeholder("TemporalGraph",
+        "Type for :class:`~networkx_temporal.classes.TemporalGraph` objects.")
+    TemporalDiGraph = _Placeholder("TemporalDiGraph",
+        "Type for :class:`~networkx_temporal.classes.TemporalDiGraph` objects.")
+    TemporalMultiGraph = _Placeholder("TemporalMultiGraph",
+        "Type for :class:`~networkx_temporal.classes.TemporalMultiGraph` objects.")
+    TemporalMultiDiGraph = _Placeholder("TemporalMultiDiGraph",
+        "Type for :class:`~networkx_temporal.classes.TemporalMultiDiGraph` objects.")

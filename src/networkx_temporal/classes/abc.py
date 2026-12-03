@@ -40,6 +40,11 @@ from ..transform import (
 from ..typing import StaticGraph, TemporalGraph
 from ..utils import convert
 
+# NetworkX>=2.8.1 uses `cached_property` for Graph functions such as `nodes` and `edges`,
+# letting `TemporalABC.__init__` replace them on instances. Older versions use read-only
+# `property` objects, so the temporal classes cannot inherit from NetworkX graphs.
+NX_CACHED_PROP = not isinstance(nx.Graph.__dict__.get("nodes"), property)
+
 
 class TemporalABC(metaclass=ABCMeta):
     """ Abstract base class for temporal graphs.
