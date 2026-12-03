@@ -123,8 +123,6 @@ fails to retrieve the true communities (ground truths) in the network:
 .. image:: ../../assets/figure/notebook/networkx-temporal-04-community_10_0.png
    :align: center
 
-Next, let's try considering the network's temporal information to see if we can improve the results.
-
 Running the same algorithm separately on each of the generated snapshots retrieves the correct
 clusters only on the first graph (:math:`t=0`). In addition, community indices (represented by their
 colors) are not fixed over snapshots, which makes it harder to track their mesoscale dynamics:

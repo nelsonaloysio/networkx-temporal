@@ -134,7 +134,7 @@ def _resolve_pathway(device):
         except ImportError as exc:
             raise ImportError(
                 "Spectral clustering on GPU requires CuPy. Available from: "
-                "`conda install -c conda-forge cupy`."
+                "`pip install cupy-cuda12x` (for CUDA 12) or conda install -c conda-forge cupy`."
             ) from exc
         try:
             from cuml.cluster import KMeans

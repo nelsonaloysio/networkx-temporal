@@ -118,13 +118,20 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
             "Available from PyPI: `pip install leidenalg`."
         ) from e
 
-    iG = graph  # Assume the input graph is already an igraph object.
+    vertex_id_attr = kwargs.pop("vertex_id_attr", None)
+
     if is_static_graph(graph):
         iG = to_igraph(graph)
-        vertex_id_attr = "_nx_name"
+        vertex_id_attr = "_nx_name" if vertex_id_attr is None else vertex_id_attr
     elif is_temporal_graph(graph):
         iG = [to_igraph(g) for g in graph]
-        vertex_id_attr = "_nx_name"
+        vertex_id_attr = "_nx_name" if vertex_id_attr is None else vertex_id_attr
+    else:
+        # Assume the input graph is already an igraph object.
+        iG = graph
+
+    if vertex_id_attr is None:
+        raise ValueError("leidenalg: requires setting `vertex_id_attr` for temporal graphs.")
 
     # Select function based on whether input is a single graph or a sequence of graphs.
     fnc = la.find_partition_temporal if type(iG) == list else la.find_partition
@@ -133,13 +140,13 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
 
     defaults = {
         "vertex_id_attr": vertex_id_attr,  #   str
-        "initial_membership": None,        #   OptionalList[int]]
         "n_iterations": 2,                 #   int
         "max_comm_size": 0,                #   int
         "interslice_weight": 1.0,          #   float
         "slice_attr": "slice",             #   str
         "edge_type_attr": "type",          #   str
         "weight_attr": "weight",           #   str
+        "initial_membership": None,        #   Optional[List[int]]
         "weights": None,                   #   Optional[str]
         "seed": None,                      #   Optional[int]
     }

@@ -362,8 +362,8 @@ def to_supra_adjacency_matrix(
             import cupyx.scipy.sparse as cpsp
         except ImportError:
             raise ImportError(
-                "GPU computation requires cupy and cupyx. "
-                "Please install it via `conda install -c conda-forge cupy`."
+                "GPU computation requires CuPy. Available from: "
+                "`pip install cupy-cuda12x` (for CUDA 12) or conda install -c conda-forge cupy`."
             )
         dtype = dtype if dtype is not None else cp.float32
         dtype_int = cp.int32

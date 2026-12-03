@@ -123,7 +123,8 @@ def subgraph(self: TemporalGraph, nodes: list) -> TemporalGraph:
 
 
 def from_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGraph, StaticGraph]:
-    """ Returns a graph from a multigraph object.
+    """ Returns a graph from a multigraph object. Similar to
+    :func:`~networkx_temporal.classes.to_multigraph`.
 
     Parallel (multiple) edges among nodes are converted to single edges, with a ``weight``
     attribute storing their total occurrences. If the attribute exists, their total
@@ -185,8 +186,8 @@ def from_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalG
 
 
 def to_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGraph, StaticGraph]:
-    """ Returns a multigraph from a graph object. SImilar to
-    The :func:`~networkx_temporal.classes.from_multigraph`.
+    """ Returns a multigraph from a graph object. Similar to
+    :func:`~networkx_temporal.classes.from_multigraph`.
 
     A multigraph is a graph that allows multiple (parallel) edges between pairwise nodes.
 
