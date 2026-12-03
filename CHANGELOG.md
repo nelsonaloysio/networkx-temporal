@@ -26,6 +26,9 @@
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
 - Parameter `gamma` from `modularity_spectral` deprecated for `resolution` (submodule convention).
 
+### Fixed
+- Function `dynamic_stochastic_block_model`: `directed` and `multigraph` defaults set as `None`.
+- Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`.
 
 ## \[1.4.5\] - 09-11-2026
 
