@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any, List, Optional, Union
 
 import networkx as nx
@@ -143,6 +144,9 @@ def map_attr_to_edges(
     - ``list`` of ``dict``: a list of edge-to-attribute mappings for each snapshot.
     - ``list`` of ``list``: a list of lists of attribute values for each snapshot.
 
+    Edges of multigraphs are keyed as ``(u, v, key)``; mappings keyed as ``(u, v)`` apply to
+    all parallel edges. Mappings for undirected graphs may use either edge orientation.
+
     The output is a list of dictionaries (if ``index=True``) or lists (if ``index=False``)
     mapping edges to attributes for each snapshot, similar to
     :func:`~networkx_temporal.utils.get_edge_attributes`.
@@ -155,36 +159,54 @@ def map_attr_to_edges(
     """
     if attr is None:
         raise ValueError("Argument `attr` must be provided.")
-    if type(attr) not in (str, dict) and type(next(iter(attr))) is not dict:
-        if is_static_graph(graph) and len(attr) != graph.size():
-            raise ValueError("For static graphs, `attr` length must match number of edges.")
-        if is_temporal_graph(graph) and len(attr) != len(graph):
-            raise ValueError("For temporal graphs, `attr` length must match number of snapshots.")
-        if is_temporal_graph(graph) and any(len(a) != len(G) for G, a in zip(graph, attr)):
-            raise ValueError("For temporal graphs, elements in `attr` must match number of edges.")
 
-    if type(attr) == str:
-        attr_values = [nx.get_edge_attributes(G, attr, default=default)
-                       for G in ([graph] if is_static_graph(graph) else graph)]
-    elif type(attr) == dict:
-        attr_values = [{edge: attr.get(edge, default)
-                        for edge in (G.edges() if default is not None else list(attr))}
-                       for G in ([graph] if is_static_graph(graph) else graph)]
-    elif type(next(iter(attr))) == dict:  # list of dicts
-        attr_values = [{edge: attr.get(edge, default)
-                        for edge in (G.edges() if default is not None else list(attr))}
-                       for G, attr in zip(graph, attr)]
-    elif type(next(iter(attr))) == list:  # list of lists
-        attr_values = [{edge: attr[i] for i, edge in enumerate(G.edges())}
-                       for G, attr in zip(graph, attr)]
-    else:  # list of values
-        attr_values = [{edge: attr[i] for i, edge in enumerate(G.edges())}
-                       for G in ([graph] if is_static_graph(graph) else graph)]
+    static = is_static_graph(graph)
+    graphs = [graph] if static else graph
+    missing = object()
+
+    def edges_of(G):
+        return G.edges(keys=True) if G.is_multigraph() else G.edges()
+
+    def lookup(G, values, edge):
+        # Match (u, v[, k]), then (v, u[, k]) if undirected; multigraphs fall back to (u, v).
+        u, v, *k = edge
+        pairs = [(u, v)] if G.is_directed() else [(u, v), (v, u)]
+        keys = [(*p, *k) for p in pairs] + (pairs if k else [])
+        return next((values[e] for e in keys if e in values), missing)
+
+    def from_mapping(G, values):
+        mapping = {}
+        for edge in edges_of(G):
+            value = lookup(G, values, edge)
+            if value is not missing or default is not None:
+                mapping[edge] = default if value is missing else value
+        return mapping
+
+    def from_sequence(G, values):
+        values = list(values)
+        if len(values) != G.number_of_edges():
+            raise ValueError("For static graphs, `attr` length must match number of edges."
+                             if static else
+                             "For temporal graphs, elements in `attr` must match number of edges.")
+        return dict(zip(edges_of(G), values))
+
+    if isinstance(attr, str):
+        attr_values = [nx.get_edge_attributes(G, attr, default=default) for G in graphs]
+    elif isinstance(attr, Mapping):  # mapping of edges to values
+        attr_values = [from_mapping(G, attr) for G in graphs]
+    elif static:  # sequence of values
+        attr_values = [from_sequence(graph, attr)]
+    else:  # sequence of mappings or sequences, one per snapshot
+        attr = list(attr)
+        if len(attr) != len(graph):
+            raise ValueError("For temporal graphs, `attr` length must match number of snapshots.")
+        attr_values = [from_mapping(G, a) if isinstance(a, Mapping) else from_sequence(G, a)
+                       for G, a in zip(graph, attr)]
 
     if not index:
-        attr_values = [list(attr_values.values()) for attr_values in attr_values]
+        attr_values = [list(values.values()) for values in attr_values]
 
-    return attr_values[0] if is_static_graph(graph) else attr_values
+    return attr_values[0] if static else attr_values
 
 
 def map_edge_attr_to_nodes(
@@ -252,7 +274,7 @@ def map_edge_attr_to_nodes(
 
 def map_partitions_to_edges(
     partitions, edgelist: Optional[list] = None, default: Any = None) -> dict:
-    """Returns the mapping of edges to partition indices.
+    """ Returns the mapping of edges to partition indices.
 
     :param partitions: List of lists of edges representing the communities.
     :param edgelist: List of edges to include in the output mapping. Optional.
@@ -302,11 +324,10 @@ def partition_edges(
     :param index: Whether to return a dictionary with edges as keys.
     :param unique: Whether edges may figure more than once in each set.
     """
-    attr_values = map_attr_to_edges(
-        [graph] if is_static_graph(graph) else graph,
-        attr,
-        default=default,
-    )
+    attr_values = map_attr_to_edges(graph, attr, default=default)
+    if is_static_graph(graph):
+        attr_values = [attr_values]
+
     partitions = []
     for i, assignments in enumerate(attr_values):
         partitions.append({})

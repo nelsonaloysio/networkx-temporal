@@ -34,6 +34,7 @@
 - Function `dynamic_stochastic_block_model`: `directed` and `multigraph` defaults set as `None`.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
+- Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`.
 
 ## \[1.4.5\] - 09-11-2026
