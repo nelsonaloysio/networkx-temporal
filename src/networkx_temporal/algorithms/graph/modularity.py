@@ -55,7 +55,8 @@ def modularity(
     :math:`C` is the set of communities,
     and :math:`\\gamma` is the resolution parameter.
     If ``spectral=True``, modularity is computed using
-    :func:`~networkx_temporal.algorithms.modularity_spectral` instead.
+    :func:`~networkx_temporal.algorithms.modularity_spectral`, with
+    support to dynamic memberships.
 
     .. seealso::
 
@@ -136,23 +137,30 @@ def modularity_multislice(
         \\sum_{i,j,s,r}
         \\left[
             \\left(
-                A_{ij}^{(s)} - \\gamma^{(s)} \\frac{k_i^{(s)} k_j^{(s)}}{2m^{(s)}}
+                A_{ij}^{(s)} - \\gamma \\frac{k_i^{(s)} k_j^{(s)}}{2m^{(s)}}
             \\right)
-            \\delta^{(sr)}
-            + \\delta_{ij}\\,\\omega^{(sr)}
+            \\delta_{sr}
+            + \\delta_{ij}\\,\\omega_{j}^{(sr)}
         \\right]
         \\delta(c_i^{(s)}, c_j^{(r)}),
 
     where
-    :math:`\\mu` is the total intra- and inter-layer edge weight in the temporal graph,
-    :math:`G_t \\in \\mathcal{G}` are graph snapshots (slices/layers),
-    :math:`(i,j) \\in V^2` are node pairs,
-    :math:`\\mathbf{A}` is the adjacency matrix,
-    :math:`d` are node degrees,
-    :math:`c` are their communities,
-    and :math:`t` is the time or snapshot index.
-    Additional term :math:`\\gamma = 1` (default) is the community resolution
-    and :math:`\\omega = 1` (default) is the interlayer edge weight.
+    :math:`s, r` are graph snapshot indices (slices/layers),
+    :math:`i, j` are nodes,
+    :math:`\\mathbf{A}^{(s)}` is the adjacency matrix of snapshot :math:`s`,
+    :math:`k_i^{(s)}` the (weighted) degree of node :math:`i` in snapshot :math:`s`,
+    :math:`m^{(s)}` the total edge weight in snapshot :math:`s`,
+    :math:`c_i^{(s)}` the community of node :math:`i` in snapshot :math:`s`,
+    and :math:`\\delta` the Kronecker delta.
+    Additional terms :math:`\\gamma = 1` and :math:`\\omega = 1` (defaults) are
+    the community resolution and the interlayer edge weight.
+
+    Couplings :math:`\\omega_{j}^{(sr)} = \\omega` connect copies of node :math:`j` in
+    consecutive snapshots :math:`(r = s \\pm 1)`,
+    as in :func:`~networkx_temporal.utils.to_supra_adjacency_matrix` with
+    ``interslice_couple='shared'``. The normalization term
+    :math:`2\\mu = \\sum_{j,r} \\left( k_j^{(r)} + \\sum_s \\omega_j^{(sr)} \\right)`
+    is the sum of all intra- and inter-layer edge weights in this matrix.
 
     .. [9] P. J. Mucha et al. (2010). Community Structure in Time-Dependent,
        Multiscale, and Multiplex Networks. Science, 328, 876--878.
@@ -176,47 +184,38 @@ def modularity_multislice(
     if not is_temporal_graph(TG):
         raise TypeError(f"Expects a temporal graph object, received: {type(TG)}.")
 
-    Q = modularity(
-        TG,
-        communities,
-        weight=weight,
-        resolution=resolution,
-        spectral=spectral,
-    )
-
     labels = map_attr_to_nodes(TG, communities)
 
-    # Count node appearances over time.
-    temporal_nodes = {}
-    for G in TG:
-        for node in G:
-            temporal_nodes[node] = temporal_nodes.get(node, 0) + 1
+    # Intra-slice terms: since Q^(s) = (1 / sum_ij A_ij^(s)) * sum_ij [A_ij^(s) - null] delta,
+    # rescaling each Q^(s) by sum_ij A_ij^(s) (2m if undirected, m if directed) recovers the
+    # unnormalized intra-slice sum. Slices without edges contribute nothing and are skipped.
+    intra, total = 0.0, 0.0
+    for t, G in enumerate(TG):
+        m = G.size(weight=weight) * (1 if G.is_directed() else 2)
+        if m == 0:
+            continue
+        q = modularity(G, labels[t],
+                       weight=weight, resolution=resolution, spectral=spectral)
+        intra += q * m
+        total += m
 
-    interslice_edges = sum(
-        count - 1
-        for count in temporal_nodes.values()
-    )
+    # Inter-slice terms: couplings between copies of each node in consecutive snapshots,
+    # counted in both directions (s -> s+1 and s+1 -> s), as in the symmetric supra-adjacency.
+    couplings, coupled = 0, 0
+    for t in range(len(TG) - 1):
+        for node in set(TG[t]) & set(TG[t + 1]):
+            couplings += 1
+            coupled += labels[t][node] == labels[t + 1][node]
 
-    # Combine intra- and inter-slice modularity contributions.
-    coupling = sum(
-        1
-        for t in range(len(TG)-1)
-        for n in set(TG[t]) & set(TG[t+1])
-        if labels[t][n] == labels[t+1][n]
-    )
-
-    # Total number of edges (intra- + inter-slice).
-    intra = sum(q * 2 * TG[t].size(weight=weight) for t, q in enumerate(Q))
-    mu = sum(G.size(weight=weight) for G in TG) + (interslice_weight * interslice_edges)
-
-    return (intra + (interslice_weight * coupling)) / (2 * mu)
+    two_mu = total + 2 * interslice_weight * couplings
+    return (intra + 2 * interslice_weight * coupled) / two_mu
 
 
 def modularity_spectral(
-    adj: sp.spmatrix,
+    adj: Union[np.ndarray, sp.spmatrix],
     communities: object,
     resolution: Optional[float] = 1.0,
-    directed: Optional[bool] = True,
+    directed: Optional[bool] = None,
     weight: Optional[Union[str, bool]] = True,
     gamma: Optional[float] = None,
 ) -> float:
@@ -230,13 +229,16 @@ def modularity_spectral(
 
     .. math::
 
-        \\mathcal{Q} = \\frac{1}{2m} \\mathbf{C}^\\text{T} \\mathbf{B} \\mathbf{C},
+        \\mathcal{Q} = \\frac{1}{M} \\operatorname{Tr}
+        \\left( \\mathbf{C}^\\text{T} \\mathbf{B} \\mathbf{C} \\right),
         \\quad \\text{with} \\quad
         \\mathbf{B} = \\mathbf{A} - \\gamma
-        \\frac{\\mathbf{d_{out}} \\, \\mathbf{d_{in}}^\\text{T}}{2m},
+        \\frac{\\mathbf{d_{out}} \\, \\mathbf{d_{in}}^\\text{T}}{M},
 
     where
-    :math:`m` is the total number of edges,
+    :math:`M = \\sum_{ij} A_{ij}` is the total edge weight
+    (:math:`2m` for undirected and :math:`m` for directed graphs),
+    :math:`\\operatorname{Tr}` is the trace operator (sum of diagonal elements),
     :math:`\\mathbf{A}` is the input adjacency matrix,
     :math:`\\mathbf{B}` is the modularity matrix,
     :math:`\\mathbf{C}` is the :math:`n \\times k` community assignment matrix
@@ -248,63 +250,74 @@ def modularity_spectral(
     .. [10] Newman, M. E. J. (2006). Modularity and community structure in networks.
        Proceedings of the National Academy of Sciences, 103(23), 8577-8582.
 
-    :param adj: Adjacency matrix in CSR format. Accepts dense (NumPy) or sparse (SciPy) matrices.
+    :param adj: Square adjacency matrix. Accepts dense (NumPy) or sparse (SciPy) matrices.
     :param communities: Community assignment matrix with shape ``(n_nodes, k_communities)``,
-        a or vector of length ``n_nodes``.
+        or a vector of length ``n_nodes`` with community labels.
     :param resolution: Resolution parameter :math:`\\gamma = 1` (default).
         Controls the size of communities, where higher values lead to smaller communities.
-    :param directed: Whether the graph is directed. Default is ``True``.
-    :param weight: Whether to consider edge weights. If a string is provided,
-        it is used as the edge attribute key. Default is ``True``.
+    :param directed: Whether ``adj`` is a directed graph. If ``False``, the matrix is
+        symmetrized with :math:`\\max(\\mathbf{A}, \\mathbf{A}^\\text{T})`, as in
+        ``to_undirected()`` when reciprocal edge weights are equal, and self-loops are
+        counted twice, following NetworkX. If ``None`` (default), it is inferred from
+        whether ``adj`` is symmetric.
+    :param weight: Whether to consider edge weights. If ``False``, all nonzero entries
+        are treated as ``1``. Default is ``True``.
     :param gamma: Deprecated in favor of ``resolution``.
     """
     if is_static_graph(adj) or is_temporal_graph(adj):
-        raise TypeError(
-            f"Expected a dense or sparse adjacency matrix, got {type(adj)}."
-        )
+        raise TypeError(f"Expected a dense or sparse adjacency matrix, got {type(adj)}.")
     if gamma is not None:
         warn(
             "Parameter `gamma` for `modularity_spectral` is deprecated in favor of `resolution` "
             "and will be removed in a future release.",
-            DeprecationWarning
+            DeprecationWarning,
+            stacklevel=2,
         )
-        if resolution != 1.0:
-            resolution = gamma
+        if resolution not in (None, 1.0, gamma):
+            raise ValueError("Received conflicting values for `resolution` and `gamma`.")
+        resolution = gamma
 
     resolution = 1.0 if resolution is None else resolution
-    directed = True if directed is None else directed
     weight = True if weight is None else weight
 
+    adj = adj if sp.issparse(adj) else np.asarray(adj)
     n_nodes = adj.shape[0]
-    communities = np.array(communities)
-    k_communities = np.unique(communities).shape[0]
-
+    if adj.ndim != 2 or adj.shape[1] != n_nodes:
+        raise ValueError(f"Expected a square adjacency matrix, got shape {adj.shape}.")
     if not weight:
-        adj[adj != 0] = 1
+        # New matrix; input is left unchanged.
+        adj = (adj != 0).astype(float)
+    if directed is None:
+        # Infer from symmetry.
+        directed = (adj != adj.T).nnz > 0 if sp.issparse(adj) else not np.array_equal(adj, adj.T)
+    if not directed:
+        # Symmetrize as DiGraph.to_undirected (exact if reciprocal weights match), and count
+        # self-loops twice in degrees and within-community weight (NetworkX convention).
+        adj = adj.maximum(adj.T) if sp.issparse(adj) else np.maximum(adj, adj.T)
+        adj = adj + (sp.diags(adj.diagonal()) if sp.issparse(adj) else np.diag(np.diag(adj)))
 
-    # Degree vectors (optionally corrected) and outer product.
-    if directed:
-        d_in = adj.sum(axis=0)
-        d_out = adj.sum(axis=1)
+    # Total edge weight: 2m if undirected (symmetric), m if directed.
+    total = adj.sum()
+    if total == 0:
+        raise ValueError("Modularity is undefined for graphs without edges.")
+
+    # Community assignment matrix C (n_nodes, k_communities).
+    communities = np.asarray(communities)
+    if communities.shape[0] != n_nodes:
+        raise ValueError(f"Expected {n_nodes} community assignments, got {communities.shape[0]}.")
+    if communities.ndim == 1:  # hard labels of any hashable type
+        _, labels = np.unique(communities, return_inverse=True)
+        C = sp.csr_matrix((np.ones(n_nodes), (np.arange(n_nodes), labels)))
+    elif communities.ndim == 2:  # hard (one-hot) or soft assignments
+        C = sp.csr_matrix(communities, dtype=float)
     else:
-        d_in = d_out = adj.sum(axis=0)
-    # Apply correction if provided.
-    D = d_out.reshape(-1, 1) @ d_in.reshape(1, -1)
+        raise ValueError("Expected a vector or matrix of community assignments.")
 
-    # Community assignment matrix.
-    if communities.ndim == 2:
-        C = communities
-    elif communities.ndim == 1:
-        C = sp.csr_matrix((np.ones(n_nodes), (np.arange(n_nodes), communities)))
-    else:
-        C = np.zeros((n_nodes, k_communities))
-        for c in (communities if type(communities[0]) == list else [communities]):
-            C[np.arange(n_nodes), c] += 1
+    # Q = Tr(C^T B C) / M, with B = A - gamma * d_out d_in^T / M; the dense n x n null model
+    # is never built, since Tr(C^T d_out d_in^T C) = (C^T d_out) . (C^T d_in).
+    d_out = np.asarray(adj.sum(axis=1)).ravel()
+    d_in = np.asarray(adj.sum(axis=0)).ravel()
+    intra = C.multiply(adj @ C).sum()
+    null = (C.T @ d_out) @ (C.T @ d_in)
 
-    # Modularity matrix.
-    B = adj - ((D * resolution) / ((C.T @ adj @ C).sum()))
-
-    # Compute modularity.
-    Q = np.trace((C.T @ B @ C) / adj.sum())
-
-    return float(Q)
+    return float((intra - resolution * null / total) / total)
