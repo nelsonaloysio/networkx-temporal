@@ -70,20 +70,32 @@ def combine_snapshots(graphs: List[TemporalGraph]) -> TemporalGraph:
     return TG
 
 
-def map_to_offsets(TG: TemporalGraph, values: list) -> list:
+def map_to_offsets(TG: Union[TemporalGraph, list], values: list) -> list:
     """ Maps flat list of values to temporal node offsets.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object or
-        :class:`~networkx_temporal.classes.TemporalGraph.offsets` list.
-    :param values: List of values to map to offset indices.
+        :meth:`~networkx_temporal.classes.TemporalGraph.offsets` list.
+    :param values: List of values to map to offset indices, one per node per snapshot.
     """
-    offsets = TG.offsets()
-    n_nodes = sum(TG.order())
-    n_t = [offsets[t + 1] - offsets[t] for t in range(len(TG) - 1)] + [n_nodes - offsets[-1]]
-    return [
-        values[offsets[t]:offsets[t]+n_t[t]]
-        for t in range(len(TG))
-    ]
+    if is_temporal_graph(TG):
+        orders = [G.order() for G in TG]
+        if len(values) != sum(orders):
+            raise ValueError(
+                f"Argument `values` has {len(values)} elements, but temporal graph has "
+                f"{sum(orders)} temporal nodes (one value per node per snapshot expected)."
+            )
+        bounds = TG.offsets() + [sum(orders)]
+    else:
+        offsets = list(TG)
+        if (
+            any(b < a for a, b in zip(offsets, offsets[1:]))
+            or (offsets and offsets[-1] > len(values))
+        ):
+            raise ValueError(
+                "Argument `TG` must be a list of non-decreasing offsets within `values`."
+            )
+        bounds = offsets + [len(values)]
+    return [values[bounds[t]:bounds[t + 1]] for t in range(len(bounds) - 1)]
 
 
 def propagate_snapshots(
