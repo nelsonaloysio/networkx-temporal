@@ -96,7 +96,7 @@ def read_gdf(
     except ImportError as e:
         raise ImportError(
             "The `networkx-gdf` package is required to read and write GDF files. "
-            "Please install it via `pip install networkx-gdf`."
+            "Available from PyPI: `pip install networkx-gdf`."
         ) from e
 
     return read_gdf(
@@ -160,8 +160,8 @@ def write_gdf(
         from networkx_gdf import write_gdf
     except ImportError as e:
         raise ImportError(
-            "The `networkx_gdf` package is required to read and write GDF files. "
-            "Please install it via `pip install networkx_gdf`."
+            "The `networkx-gdf` package is required to read and write GDF files. "
+            "Available from PyPI: `pip install networkx-gdf`."
         ) from e
 
     if is_temporal_graph(graph):

@@ -24,13 +24,11 @@ def to_cugraph(
     """
     try:
         import nx_cugraph as nxcg
-    except ImportError as exc:
+    except ImportError as e:
         raise ImportError(
-            "nx-cugraph is required to convert NetworkX graphs to cuGraph. "
-            "Please install it via " \
-            "`conda install -c rapidsai -c nvidia -c conda-forge "
-            "cugraph nx-cugraph pylibcugraph`."
-        ) from exc
+            "The `nx-cugraph` package is required for `to_cugraph`. Available from conda: "
+            "`conda install -c rapidsai -c nvidia -c conda-forge nx-cugraph`."
+        ) from e
 
     if is_temporal_graph(graph):
         return [_to_cugraph(g) for g in graph]
@@ -63,13 +61,11 @@ def to_pylibcugraph(
     try:
         import cupy as cp
         import pylibcugraph as plc
-    except ImportError as exc:
+    except ImportError as e:
         raise ImportError(
-            "nx-cugraph is required to convert NetworkX graphs to cuGraph. "
-            "Please install it via " \
-            "`conda install -c rapidsai -c nvidia -c conda-forge "
-            "cugraph nx-cugraph pylibcugraph`."
-        ) from exc
+            "The `pylibcugraph` package is required for `to_pylibcugraph`. Available from conda: "
+            "`conda install -c rapidsai -c nvidia -c conda-forge pylibcugraph`."
+        ) from e
 
     edgelist = graph.edges(nodelist, data=weight)
 

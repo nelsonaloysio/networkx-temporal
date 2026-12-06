@@ -131,17 +131,19 @@ def _resolve_pathway(device):
             import cupy as cp
             import cupyx.scipy.sparse as cpx
             from cupyx.scipy.sparse.linalg import eigsh, LinearOperator
-        except ImportError as exc:
+        except ImportError as e:
             raise ImportError(
-                "Spectral clustering on GPU requires CuPy. Available from: "
-                "`conda install -c conda-forge cupy`."
-            ) from exc
+                "The `cupy` package is required for GPU computation. Available from PyPI/conda: "
+                "`pip install cupy-cuda12x` (for CUDA 12) or `conda install -c conda-forge cupy`. "
+                "Optionally install `cuml` for accelerated K-Means: "
+                "`conda install -c conda-forge -c rapidsai -c nvidia cuml`."
+            ) from e
         try:
             from cuml.cluster import KMeans
         except ImportError:
             warn(
                 "Failed to import KMeans from cuml.cluster, falling back to sklearn.cluster (CPU)."
-                " Available from: `conda install -c conda-forge -c rapidsai -c nvidia cuml.`",
+                " Available from: `conda install -c conda-forge -c rapidsai -c nvidia cuml`.",
                 ImportWarning
             )
             log.error("ImportError: spectral._resolve_pathway(): from cuml.cluster import KMeans")

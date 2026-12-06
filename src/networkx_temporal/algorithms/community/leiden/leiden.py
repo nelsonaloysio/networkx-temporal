@@ -114,7 +114,7 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
         import leidenalg as la
     except ImportError as e:
         raise ImportError(
-            "The `leidenalg` package is required to use this backend. "
+            "The `leidenalg` package is required for Leiden with leidenalg. "
             "Available from PyPI: `pip install leidenalg`."
         ) from e
 
@@ -190,13 +190,11 @@ def _leiden_communities_cugraph(graph: StaticGraph, **kwargs):
     try:
         import cupy as cp
         import pylibcugraph as plc
-    except ImportError as exc:
+    except ImportError as e:
         raise ImportError(
-            "The cupy, nx-cugraph, and pylibcugraph. "
-            "Available with  "
-            "`conda install -c rapidsai -c nvidia -c conda-forge "
-            "cugraph nx-cugraph pylibcugraph`."
-        ) from exc
+            "The `cugraph` and `nx-cugraph` packages are required for cuGraph Leiden. Available "
+            "from: `conda install -c rapidsai -c nvidia -c conda-forge cugraph nx-cugraph`."
+        ) from e
 
     weight = kwargs.get("weight", "weight")
 

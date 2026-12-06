@@ -50,8 +50,8 @@ def fediverse_graph(
         from fedivertex import GraphLoader
     except ImportError as e:
         raise ImportError(
-            "The `fedivertex` package is required to load Fediverse graphs. "
-            "Please install it via `pip install fedivertex`."
+            "The `fedivertex` package is required for `fediverse_graph`. "
+            "Available from PyPI: `pip install fedivertex`."
         ) from e
 
     loader = GraphLoader(light_version=light_version)
