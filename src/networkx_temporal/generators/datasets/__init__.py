@@ -6,7 +6,7 @@ from .travian import travian_graph
 
 DATASETS = [
     "collegemsg",
-    "fediverse",
+    # "fediverse",
     "pubmed",
     "school",
     "travian"
