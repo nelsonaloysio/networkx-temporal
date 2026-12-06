@@ -162,12 +162,16 @@ def to_adjacency_matrix(
 
     .. rubric:: Example
 
+    Constructing an adjacency matrix from an
+    :func:`~networkx_temporal.generators.example_sbm_graph` subgraph. Although the function raises
+    a ``ValueError`` for empty graphs, note that empty snapshots are allowed instead:
+
     .. code-block:: python
 
         >>> import networkx_temporal as tx
         >>>
         >>> TG = tx.example_sbm_graph()
-        >>> TG = TG.subgraph([0, 1, 2]).copy()
+        >>> TG = TG.subgraph([0, 12]).copy()
         >>> TG.remove_nodes_from(tx.isolates(TG))
         >>>
         >>> for t, G in enumerate(TG):
@@ -179,18 +183,17 @@ def to_adjacency_matrix(
         >>> A.todense()
 
         Snapshot 0:
-        - Nodes: [0, 1, 2]
-        - Edges: [(0, 1), (0, 2)]
+        - Nodes: [0, 12]
+        - Edges: [(0, 12)]
         Snapshot 1:
-        - Nodes: [1, 2]
-        - Edges: [(1, 2)]
+        - Nodes: []
+        - Edges: []
         Snapshot 2:
-        - Nodes: [0, 2]
-        - Edges: [(0, 2)]
+        - Nodes: [0, 12]
+        - Edges: [(0, 12)]
 
-        matrix([[0., 1., 2.],
-                [1., 0., 1.],
-                [2., 1., 0.]], dtype=float32)
+        matrix([[0., 2.],
+                [2., 0.]], dtype=float32)
 
     .. note::
 
@@ -282,12 +285,16 @@ def to_supra_adjacency_matrix(
 
     .. rubric:: Example
 
+    Constructing a supra-adjacency matrix from an
+    :func:`~networkx_temporal.generators.example_sbm_graph` subgraph. Although the function raises
+    a ``ValueError`` for empty graphs, note that empty snapshots are allowed instead:
+
     .. code-block:: python
 
         >>> import networkx_temporal as tx
         >>>
         >>> TG = tx.example_sbm_graph()
-        >>> TG = TG.subgraph([0, 1, 2]).copy()
+        >>> TG = TG.subgraph([0, 12]).copy()
         >>> TG.remove_nodes_from(tx.isolates(TG))
         >>>
         >>> for t, G in enumerate(TG):
@@ -299,22 +306,19 @@ def to_supra_adjacency_matrix(
         >>> A.todense()
 
         Snapshot 0:
-        - Nodes: [0, 1, 2]
-        - Edges: [(0, 1), (0, 2)]
+        - Nodes: [0, 12]
+        - Edges: [(0, 12)]
         Snapshot 1:
-        - Nodes: [1, 2]
-        - Edges: [(1, 2)]
+        - Nodes: []
+        - Edges: []
         Snapshot 2:
-        - Nodes: [0, 2]
-        - Edges: [(0, 2)]
+        - Nodes: [0, 12]
+        - Edges: [(0, 12)]
 
-        matrix([[0., 1., 1., 0., 0., 0., 0.],
-                [1., 0., 0., 1., 0., 0., 0.],
-                [1., 0., 0., 0., 1., 0., 0.],
-                [0., 1., 0., 0., 1., 0., 0.],
-                [0., 0., 1., 1., 0., 0., 1.],
-                [0., 0., 0., 0., 0., 0., 1.],
-                [0., 0., 0., 0., 1., 1., 0.]], dtype=float32)
+        matrix([[0., 1., 0., 0.],
+                [1., 0., 0., 0.],
+                [0., 0., 0., 1.],
+                [0., 0., 1., 0.]], dtype=float32)
 
     .. note::
 
@@ -333,7 +337,7 @@ def to_supra_adjacency_matrix(
 
         - ``'all'``: Connects all nodes across snapshots.
 
-        - ``'first'``: Connects nodes to their first occurrence across snapshots.
+        - ``'first'``: Connects nodes to their next occurrence in later snapshots.
 
         - ``'shared'``: Connects only nodes that are present in both snapshots.
 
@@ -405,6 +409,9 @@ def to_supra_adjacency_matrix(
     # Build sparse supra-adjacency on CPU.
     all_rows, all_cols, all_vals = [], [], []
     for t, G in enumerate(TG):
+        if not snapshot_nodes[t]:
+            # Empty snapshot: contributes no rows, columns or edges.
+            continue
         off = offsets[t]
         A_cpu = to_scipy(G, weight=weight, format="csr", dtype=dtype)
         A_coo = A_cpu.tocoo()
@@ -418,7 +425,6 @@ def to_supra_adjacency_matrix(
     interslice_weight = float(interslice_weight or 0)
     interslice_weights = interslice_weights or {}
     if interslice_weight > 0.0:
-        wjj = 0 if interslice_directed else 1
         for t in range(len(TG) - 1):
             idx_prev, idx_curr = local_idx[t], local_idx[t + 1]
             off_prev, off_curr = offsets[t], offsets[t + 1]
@@ -429,9 +435,9 @@ def to_supra_adjacency_matrix(
                 if node in idx_curr:
                     jj = idx_curr[node] + off_curr
                     wij = interslice_weights.get((t, t + 1), interslice_weight)
-                    rows_c.extend((ii, jj))
-                    cols_c.extend((jj, ii))
-                    vals_c.extend((wij, wij * wjj))
+                    rows_c.append(ii); cols_c.append(jj); vals_c.append(wij)
+                    if not interslice_directed:
+                        rows_c.append(jj); cols_c.append(ii); vals_c.append(wij)
                     if interslice_couple in ("first", "shared"):
                         continue
                 # Connect node to first or all its occurrences in subsequent snapshots.
@@ -441,9 +447,9 @@ def to_supra_adjacency_matrix(
                         if node in idx_next:
                             jj = idx_next[node] + off_next
                             wij = interslice_weights.get((t, t_), interslice_weight)
-                            rows_c.extend((ii, jj))
-                            cols_c.extend((jj, ii))
-                            vals_c.extend((wij, wij * wjj))
+                            rows_c.append(ii); cols_c.append(jj); vals_c.append(wij)
+                            if not interslice_directed:
+                                rows_c.append(jj); cols_c.append(ii); vals_c.append(wij)
                             if interslice_couple == "first":
                                 break
             if rows_c:

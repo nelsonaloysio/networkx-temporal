@@ -47,6 +47,7 @@
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
+- Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`.
 
