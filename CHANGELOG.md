@@ -13,6 +13,7 @@
 
 ### Added
 - Backend `datashader` to `drawing` module; recommended for larger networks.
+- New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
 - Parallelized Leiden on CPU and GPU with `leiden_communities_temporal` (NumPy/SciPy and CuPy).
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
 

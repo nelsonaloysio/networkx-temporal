@@ -1,1 +1,1 @@
-from .collegemsg import *
+from .collegemsg import collegemsg_graph

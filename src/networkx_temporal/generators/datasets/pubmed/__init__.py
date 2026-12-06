@@ -1,1 +1,1 @@
-from .pubmed import *
+from .pubmed import pubmed_graph

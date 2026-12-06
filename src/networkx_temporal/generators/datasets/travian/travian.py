@@ -19,7 +19,7 @@ def travian_graph(
 ) -> TemporalMultiDiGraph:
     """ Returns the Travian temporal graph.
 
-    The Travian dataset [16]_ is a graph representing interactions between players in the online
+    The Travian dataset [17]_ is a graph representing interactions between players in the online
     game Travian. Nodes represent the players, and directed edges their interactions among
     three types: attacks, messages, and trades. The dataset spans a period of 30 days starting from
     December 1, 2009 to December 30, 2009, with daily snapshots and edge timestamps in seconds.
@@ -55,7 +55,7 @@ def travian_graph(
 
         TemporalMultiDiGraph named 'Travian' (t=30) with 2731 nodes and 1004769 edges
 
-    .. [16] Hajibagheri, A. et al. (2015).
+    .. [17] Hajibagheri, A. et al. (2015).
         Conflict and Communication in Massively-Multiplayer Online Games.
         In Proceedings of the International Conference on Social Computing, Behavioral-Cultural
         Modeling, and Prediction. Washington, DC, USA, March 31-April 3, 2015.

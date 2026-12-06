@@ -1,1 +1,1 @@
-from .travian import *
+from .travian import travian_graph
