@@ -43,6 +43,8 @@
 - Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
   directed graphs if `d_out` is set, and `directed` and `multigraph` defaults set to `None`.
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
+- Function `from_events` node attributes leaking across snapshots with views (previous default).
+- Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.

@@ -1,4 +1,3 @@
-from collections import Counter
 from typing import Optional, Union
 
 import networkx as nx
@@ -13,8 +12,8 @@ DELTA = {"int": int, "float": float}
 
 def from_events(
     events: list,
-    directed: bool = None,
-    multigraph: bool = None,
+    directed: Optional[bool] = None,
+    multigraph: Optional[bool] = None,
     as_view: bool = False,
     node_attrs: Optional[list] = None,
     edge_attrs: Optional[list] = None,
@@ -40,8 +39,9 @@ def from_events(
         :class:`~networkx_temporal.classes.TemporalDiGraph` object.
     :param bool multigraph: If ``True`` (default), returns a `MultiGraph
         <https://networkx.org/documentation/stable/reference/classes/multigraph.html>`_.
-    :param as_view: If ``False``, returns copies instead of views of the original graph.
-        Default is ``True``.
+    :param as_view: If ``True``, returns read-only `views
+        <https://networkx.org/documentation/stable/reference/classes/generated/networkx.classes.graphviews.subgraph_view.html>`__
+        of the original graph instead of independent copies. Defaults to ``False``.
     :param node_attrs: List of node attributes to add to the temporal graph, one per event.
     :param edge_attrs: List of edge attributes to add to the temporal graph, one per event.
     """
@@ -53,12 +53,18 @@ def from_events(
         raise ValueError(f"Each event must have 3 or 4 elements, received: {len(events[0])}.")
     if len(events[0]) == 4 and type(events[0][-1]) not in (int, float):
         raise ValueError("The fourth element of each event must be either an integer or a float.")
+    if as_view and node_attrs is not None:
+        raise ValueError(
+            "Argument `node_attrs` requires `as_view=False`: views share node attributes across "
+            "snapshots, so setting them on one snapshot would overwrite all others."
+        )
 
     G = getattr(nx, f"Multi{'Di' if directed else ''}Graph")()
+    keys = None
 
     # (u, v, t)
     if len(events[0]) == 3:
-        G.add_edges_from((u, v, {"time": t}) for u, v, t in events)
+        keys = [G.add_edge(u, v, time=t) for u, v, t in events]
 
     # (u, v, t, e), where e is an integer in (-1, 1)
     elif len(events[0]) == 4 and type(events[0][-1]) == int:
@@ -80,14 +86,17 @@ def from_events(
 
     # (u, v, t, e), where e is a (non-negative) float defining the duration of the interaction
     elif len(events[0]) == 4 and type(events[0][-1]) == float:
+        keys = []
         for u, v, t, delta in events:
+            # Key of the first edge (at time t), where attributes for this event are set.
+            keys.append(G.add_edge(u, v, time=t) if int(delta) >= 0 else None)
             G.add_edges_from(
-                (u, v, {"time": i}) for i in range(t, t + 1 + int(delta))
+                (u, v, {"time": i}) for i in range(t + 1, t + 1 + int(delta))
             )
 
     TG = temporal_graph(directed=directed)
     TG.add_snapshot(G)
-    TG = TG.slice(attr="time")
+    TG = TG.slice(attr="time", as_view=as_view)
 
     if multigraph is False:
         # Check for duplicate edges before converting from multigraph to avoid data loss.
@@ -98,26 +107,30 @@ def from_events(
                 "consider setting `multigraph=True` or removing duplicate events beforehand."
             )
 
-    if not as_view:
-        TG = TG.copy()
-
     if node_attrs is not None:
-        attr_name = "node_attr" if type(next(iter(next(iter(node_attrs)).values()))) != dict else None
+        attr_name = (
+            "node_attr" if type(next(iter(next(iter(node_attrs)).values()))) != dict else None
+        )
         for event, node_attr in zip(events, node_attrs):
             t = event[2]
             nx.set_node_attributes(TG[t], node_attr, attr_name)
 
     if edge_attrs is not None:
         edge_key = {}
-        attr_name = "edge_attr" if type(next(iter(edge_attrs))) != dict else None
-        for event, edge_attr in zip(events, edge_attrs):
+        attr_name = (
+            "edge_attr" if type(next(iter(edge_attrs))) != dict else None
+        )
+        for i, (event, edge_attr) in enumerate(zip(events, edge_attrs)):
             u, v, t = event[:3]
-            if TG.is_multigraph():
-                k = edge_key.get((u, v), -1) + 1
-                edge = (u, v, k)
-                edge_key[(u, v)] = k
-            else:
+            if not TG.is_multigraph():
                 edge = (u, v)
+            elif keys is not None:
+                edge = (u, v, keys[i])
+            else:
+                # Add/remove events: keys are not one-to-one with events, so count them per pair.
+                pair = (u, v) if TG.is_directed() else frozenset((u, v))
+                edge_key[pair] = edge_key.get(pair, -1) + 1
+                edge = (u, v, edge_key[pair])
             nx.set_edge_attributes(TG[t], {edge: edge_attr}, attr_name)
 
     return TG
