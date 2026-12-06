@@ -40,6 +40,8 @@ Changelog = "https://github.com/nelsonaloysio/networkx-temporal/blob/main/CHANGE
 
 [project.optional-dependencies]
 all = [
+    "dask",
+    "datashader",
     "dgl",
     "dynetx",
     "graph-tool",  # conda install -c conda-forge graph-tool
@@ -48,6 +50,7 @@ all = [
     "networkit",
     "python-igraph",
     "snap-stanford",  # conda install -c conda-forge python-snap
+    "scikit-image",
     "stellargraph",  # conda install -c stellargraph stellargraph
     "teneto",
     "torch_geometric",
@@ -58,7 +61,10 @@ docs = [
     "sphinxemoji >=0.2.0",
 ]
 draw = [
+    "dask",
+    "datashader",
     "matplotlib",
+    "scikit-image",
 ]
 ipynb = [
     "ipykernel",

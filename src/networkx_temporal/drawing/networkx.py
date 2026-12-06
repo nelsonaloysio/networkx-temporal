@@ -1,9 +1,11 @@
+from difflib import get_close_matches
+from inspect import signature
 from typing import Callable, List, Optional, Union
 
 import networkx as nx
 
 from .layout import _layout_func
-from ..classes.types import is_static_graph
+from ..classes import is_static_graph, is_temporal_graph
 from ..typing import Figure, StaticGraph, TemporalGraph
 
 NODE_OPTS = {
@@ -25,15 +27,22 @@ EDGE_LABEL_OPTS = {
     "font_color": "black",
 }
 
+DRAW_FUNCS = (
+    nx.draw_networkx_nodes,
+    nx.draw_networkx_edges,
+    nx.draw_networkx_labels,
+    nx.draw_networkx_edge_labels,
+)
+
 
 def draw_networkx(
     TG: Union[TemporalGraph, StaticGraph, List[StaticGraph]],
     pos: Optional[Union[list, dict]] = None,
-    layout: Optional[Union[str, Callable]] = 'random',
+    layout: Optional[Union[str, Callable]] = None,
     nrows: Optional[int] = None,
     ncols: Optional[int] = None,
     fig: Optional[Figure] = None,
-    ax: Optional[int] = None,
+    ax: Optional[Union[int, object]] = None,
     figsize: tuple = (3, 3),
     constrained_layout: bool = True,
     border: bool = False,
@@ -138,65 +147,70 @@ def draw_networkx(
     .. important::
 
         This function calls `NetworkX draw
-        <https://networkx.org/documentation/stable/reference/generated/networkx.drawing.nx_pylab.draw.html>`__
-        and returns a `Figure
-        <https://matplotlib.org/stable/api/_as_gen/matplotlib.figure.Figure.html>`__ with
-        graphs as subplots. It does not scale well to large graphs, which require more
-        sophisticated approaches or specialized tools.
+        <https://networkx.org/documentation/stable/reference/generated/networkx.drawing.nx_pylab.draw.html>`__;
+        it does not scale well to large graphs, which require more sophisticated approaches or
+        specialized tools. See :func:`~networkx_temporal.drawing.draw_datashader` for a faster
+        backend.
 
     .. seealso::
 
-        - The `Examples → Basic operations → Slice temporal graph
-          <../examples/basics.html#slice-temporal-graph>`__
-          and `Examples → Community detection
-          <../examples/community.html>`__
-          pages for more examples using this function to plot simple temporal graphs.
         - The drawing `documentation
           <https://networkx.org/documentation/stable/reference/drawing.html>`__
           and `gallery
           <https://networkx.org/documentation/stable/auto_examples/index.html#drawing>`__
           from NetworkX for more details and examples.
+        - The `Examples → Basic operations → Slice temporal graph
+          <../examples/basics.html#slice-temporal-graph>`__
+          and `Examples → Community detection
+          <../examples/community.html>`__
+          pages for more examples using this function to plot simple temporal graphs.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
     :param pos: Dictionary or list of dictionaries with nodes as keys and positions as values,
         e.g., ``{'node': (0.19813, 0.74631), ...}``.
-    :param layout: A callable or string with a `layout algorithm
-        <https://networkx.org/documentation/stable/reference/drawing.html#module-networkx.drawing.layout>`__
-        from NetworkX to calculate node positions with. Default is ``'random'``.
+    :param layout: A callable or string to be passed to :func:`~networkx_temporal.drawing.layout`
+        to compute node positions. Accepts
+        `NetworkX <https://networkx.org/documentation/stable/reference/drawing.html#module-networkx.drawing.layout>`__
+        and `Datashader <https://datashader.org/user_guide/Networks.html>`__
+        layouts. Mutually exclusive with ``pos``. Defaults to ``'random'`` if ``pos`` is unset.
     :param nrows: Number of rows in the figure. Optional.
     :param ncols: Number of columns in the figure. Optional.
     :param fig: Matplotlib figure object. Optional.
-    :param ax: Axes index of subplot to draw the graph on. Optional.
+    :param ax: Matplotlib axes object, array of axes objects, or index of the first axes in
+        ``fig`` to draw on. Optional.
     :param figsize: Tuple with the dimensions of the figure. Default is ``(3, 3)``.
     :param constrained_layout: Use a `constrained layout
         <https://matplotlib.org/stable/users/explain/axes/constrainedlayout_guide.html>`__.
         Default is ``True``.
     :param border: Draw border around subplots. Default is ``False``.
-    :param suptitle: Centered figure's `super title <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.suptitle.html>`__.
-        Default is ``None``.
-
-        * If ``True``, use the graph's :attr:`~networkx_temporal.classes.TemporalGraph.name`
-          property or its string representation.
-
-        * If ``False`` or ``None``, does not show a super title.
-
-        * If a ``str``, use it as the super title.
-    :param title: Centered figure's title. Default is ``None``.
+    :param title: Subplot titles. Default is ``None``.
 
         * If ``None``, show the snapshot index as title.
 
-        * If ``True``, show the graph ``name`` as title.
+        * If ``True``, show the snapshot index label (if any) or graph ``name`` as title.
 
         * If ``False``, does not show titles.
 
         * If a ``list``, passed values are used as titles.
 
         * If a ``str``, passed value is used as title.
+
+    :param suptitle: Centered figure's
+        `super title <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.suptitle.html>`__.
+        Default is ``None``.
+
+        * If ``True``, use the graph's :attr:`~networkx_temporal.classes.TemporalGraph.name`
+          property or its string representation. For a list of graphs, use the name of the
+          first graph.
+
+        * If ``False`` or ``None``, does not show a super title.
+
+        * If a ``str``, use it as the super title.
     :param nodes: Whether to draw nodes. Default is ``True``.
     :param edges: Whether to draw edges. Default is ``True``.
     :param labels: A string, dictionary, or boolean to control node labels.
-        Default is ``True``.
+        Default is ``False``.
 
         * If a ``str``, use it as the attribute name to show as labels.
 
@@ -225,25 +239,22 @@ def draw_networkx(
         additional options for the ``layout`` algorithm. Optional.
     :param opts: Additional drawing options passed to each drawing or layout algorithm functions.
         Overriden by ``node_opts``, ``edge_opts``, ``node_label_opts``, ``edge_label_opts``,
-        and ``layout_opts`` if provided.
+        and ``layout_opts`` if provided. Raises ``TypeError`` for options not accepted by any of
+        these functions.
     """
     try:
         import matplotlib.pyplot as plt
     except ImportError as e:
         raise ImportError(
-            "Matplotlib is required to use the drawing module. "
-            "Please install the package with the 'draw' extra: "
-            "`pip install 'networkx-temporal[draw]'`"
+            "The `matplotlib` package is required for `draw_networkx`. "
+            "Optionally install the package with the 'draw' extra to use the drawing module: "
+            "`pip install 'networkx-temporal[draw]'`."
         ) from e
 
-    if type(layout) == str:
-        layout = _layout_func(layout)
-
-    if pos is None and layout is None:
-        raise ValueError(
-            "Argument `layout` expects a str with a valid NetworkX layout algorithm, "
-            f"choices: {[f for f in dir(nx) if f.endswith('_layout')]}"
-        )
+    if pos is not None and layout is not None:
+        raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
+    if pos is None:
+        layout = _layout_func(layout or "random")
     if nodes is not None and type(nodes) != bool:
         raise TypeError("Argument `nodes` must be a boolean.")
     if edges is not None and type(edges) != bool:
@@ -257,66 +268,68 @@ def draw_networkx(
     if nrows is not None and (type(nrows) != int or nrows < 1):
         raise ValueError("Argument `nrows` must be a positive integer.")
     if ncols is not None and (type(ncols) != int or ncols < 1):
-        raise ValueError("Argument `ncols` must be a positive integer or None.")
+        raise ValueError("Argument `ncols` must be a positive integer.")
     if figsize is not None and type(figsize) != tuple:
         raise TypeError("Argument `figsize` must be a tuple.")
     if suptitle is not None and type(suptitle) not in (str, bool):
         raise TypeError("Argument `suptitle` must be a string or a boolean.")
 
+    # Reject options not accepted by any downstream function, e.g., misspelled arguments.
+    _check_opts(
+        opts, layout, *DRAW_FUNCS, extra=("with_labels",),
+        candidates=signature(draw_networkx).parameters,
+    )
+    _check_opts(node_opts, nx.draw_networkx_nodes, name="node_opts")
+    _check_opts(edge_opts, nx.draw_networkx_edges, name="edge_opts")
+    _check_opts(node_label_opts, nx.draw_networkx_labels, name="node_label_opts")
+    _check_opts(edge_label_opts, nx.draw_networkx_edge_labels, name="edge_label_opts")
+    if pos is not None and layout_opts:
+        raise ValueError("Argument `layout_opts` has no effect when `pos` is given.")
+    _check_opts(layout_opts, layout, name="layout_opts", exclude=("G",))
+
+    # Keep the graph name and snapshot labels before wrapping static graphs in a list.
+    graph = TG if is_static_graph(TG) or is_temporal_graph(TG) else None
+    index = TG.index if is_temporal_graph(TG) else None
+
     # Allow a single graph to be passed as input.
     if is_static_graph(TG):
         TG = [TG]
 
-    # Decide number of columns and rows if not provided.
-    if not nrows:
-        nrows = len(TG) if ncols == 1 else 1
-    if not ncols:
-        ncols = len(TG) if nrows == 1 else 1
+    T = len(TG)
 
-    # Create figure and axes if not provided.
-    if fig is None and ax is not None:
-        fig = ax.figure
-    elif fig is None:
-        fig, ax = plt.subplots(
-            nrows=nrows, ncols=ncols, figsize=figsize, constrained_layout=constrained_layout
-        )
-    elif ax is None:
-        ax = fig.axes[0] if len(TG) == 1 else fig.axes
-    else:
-        ax = fig.axes[ax] if type(ax) == int else fig.axes[0] if len(TG) == 1 else ax
+    # Create figure and axes if not provided, as a flat list of axes.
+    fig, axes, created = _get_axes(T, fig, ax, nrows, ncols, figsize, constrained_layout)
 
-    i, j = 0, 0
-    for t in range(len(TG)):
-        ax_ = ax if nrows == ncols == 1 else ax[t] if nrows == 1 or ncols == 1 else ax[i, j]
+    for t in range(T):
+        G, ax_ = TG[t], axes[t]
 
-        # Get or compute node positions.
-        pos_ = pos if type(pos) == dict else pos[t] if type(pos) == list else layout(
-            TG[t],
-            **_get_opts(opts, layout_opts, t=t, sig=layout)
-        )
-        # Draw graph elements with defaults overridden by opts and element-specific options.
+        # Get node positions, from dictionary or list, or compute them.
+        if pos is not None:
+            pos_ = pos if type(pos) == dict else pos[t]
+        else:
+            opts_ = _get_opts(opts, layout_opts, t=t, sig=layout)
+            pos_ = layout(G, **opts_)
+
+        # Element-specific drawing: nodes, edges, labels, edge labels.
         if nodes is not False:
-            nx.draw_networkx_nodes(
-                TG[t], pos=pos_, ax=ax_,
-                **_get_opts(NODE_OPTS, opts, node_opts, t=t, sig=nx.draw_networkx_nodes)
-            )
+            nopts_ = _get_opts(NODE_OPTS, opts, node_opts, t=t, sig=nx.draw_networkx_nodes)
+            nx.draw_networkx_nodes(G, pos=pos_, ax=ax_, **nopts_)
+
         if edges is not False:
-            nx.draw_networkx_edges(
-                TG[t], pos=pos_, ax=ax_,
-                **_get_opts(EDGE_OPTS, opts, edge_opts, t=t, sig=nx.draw_networkx_edges)
-            )
+            eopts_ = _get_opts(EDGE_OPTS, opts, edge_opts, t=t, sig=nx.draw_networkx_edges)
+            nx.draw_networkx_edges(G, pos=pos_, ax=ax_, **eopts_)
+
         if labels is not False and opts.get("with_labels", True):
-            nx.draw_networkx_labels(
-                TG[t], pos=pos_, ax=ax_,
-                **_get_opts(NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels),
-                **_get_node_labels(TG[t], labels)
-            )
+            nlabels_ = _get_node_labels(G, labels)
+            nlopts_ = _get_opts(
+                NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels)
+            nx.draw_networkx_labels(G, pos=pos_, ax=ax_, **nlabels_, **nlopts_)
+
         if edge_labels is not False:
-            nx.draw_networkx_edge_labels(
-                TG[t], pos=pos_, ax=ax_,
-                **_get_opts(EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels),
-                **_get_edge_labels(TG[t], edge_labels)
-            )
+            elabels_ = _get_edge_labels(G, edge_labels)
+            elopts_ = _get_opts(
+                EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels)
+            nx.draw_networkx_edge_labels(G, pos=pos_, ax=ax_, **elabels_, **elopts_)
 
         # Set graph borders.
         if border is True:
@@ -324,29 +337,20 @@ def draw_networkx(
         else:
             ax_.set_axis_off()
 
-        # Set graph titles.
-        if title is False:
-            title_ = None
-        elif title is True:
-            title_ = TG.index[t] if TG.index is not None else TG[t].name
-        elif title is None:
-            title_ = f"$t$ = {t}" if len(TG) > 1 else None
-        elif type(title) == str:
-            title_ = title
-        elif type(title) == list:
-            title_ = title[t]
-        ax_.set_title(title_)
-
-        j += 1
-        if ncols and j % ncols == 0:
-            j = 0
-            i += 1
+        # Set graph title.
+        ax_.set_title(_get_title(TG, title, t, index))
 
     if suptitle:
-        suptitle = TG.name or str(TG).replace("t=", "$t$=") if suptitle is True else suptitle
-        plt.suptitle(suptitle)
+        if suptitle is True:
+            suptitle = (
+                graph.name or str(graph).replace("t=", "$t$=")
+            ) if graph is not None else TG[0].name
+        if suptitle:
+            fig.suptitle(suptitle)
 
-    plt.close()
+    if created:
+        plt.close(fig)
+
     return fig
 
 
@@ -465,13 +469,142 @@ def _get_edge_labels(G, attr: Optional[Union[str, dict]] = None, key: str = "edg
 def _get_opts(*opts: List[Union[dict, list]], t: int, sig: Optional[Callable] = None) -> dict:
     """ Helper function to get options per snapshot.
 
+    Arguments prefixed with ``temporal_`` expect a dictionary of dictionaries (indexed by snapshot
+    index) to be applied per snapshot, overriding static options (applied to all graph snapshots).
+
     :param dict opts: Dictionary or list of dictionaries with keyword arguments.
     :param int t: Snapshot index. Optional.
-    :param Callable sig: Signature of the function to filter keyword arguments. Optional.
+    :param Callable sig: Function whose named parameters are used to filter keyword
+        arguments. Optional.
     """
     options = {}
 
-    list(options.update({k.split("temporal_")[-1]: v[t]} if k.startswith("temporal_") else {k: v})
-         for opts in opts for k, v in (opts or {}).items())
+    for opts_ in opts:
+        for k, v in (opts_ or {}).items():
+            options.update({k[9:]: v[t]} if k.startswith("temporal_") else {k: v})
 
-    return {k: v for k, v in options.items() if sig is None or k in sig.__code__.co_varnames}
+    if sig is None:
+        return options
+
+    params = _get_params(sig)
+    return {k: v for k, v in options.items() if k in params}
+
+
+def _get_params(func: Callable) -> set:
+    """ Helper function to get the named parameters of a function.
+
+    :param Callable func: Function or callable object.
+    """
+    return {
+        name for name, p in signature(func).parameters.items()
+        if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+    }
+
+
+def _check_opts(
+    opts: Optional[dict],
+    *funcs: Optional[Callable],
+    name: str = "opts",
+    extra: tuple = (),
+    candidates: tuple = (),
+    exclude: tuple = ("G", "pos", "ax"),
+) -> None:
+    """ Helper function to raise an error on options not accepted by any function.
+
+    Keys prefixed with ``temporal_`` are checked without the prefix. Parameters passed
+    explicitly by the caller (``exclude``) are not accepted as options.
+
+    :param dict opts: Dictionary with keyword arguments.
+    :param funcs: Functions whose named parameters are accepted. ``None`` is skipped.
+    :param str name: Argument name to show in the error message. Default is ``'opts'``.
+    :param extra: Additional accepted keys. Optional.
+    :param candidates: Additional names to suggest from, but not accept. Optional.
+    :param exclude: Names not accepted, as they are passed explicitly. Default is
+        ``('G', 'pos', 'ax')``.
+    """
+    if not opts:
+        return
+
+    valid = set(extra).union(*(_get_params(f) for f in funcs if f is not None))
+    valid -= set(exclude)
+
+    for k in opts:
+        prefix = "temporal_" if k.startswith("temporal_") else ""
+        key = k[len(prefix):]
+
+        if key not in valid:
+            where = "keyword argument" if name == "opts" else f"key in `{name}`"
+            matches = get_close_matches(key, sorted(valid.union(candidates)), n=1)
+            hint = f" Did you mean '{prefix}{matches[0]}'?" if matches else ""
+            raise TypeError(f"Unexpected {where}: '{k}'.{hint}")
+
+
+def _get_axes(
+    T: int,
+    fig: Optional[Figure] = None,
+    ax: Optional[Union[int, object]] = None,
+    nrows: Optional[int] = None,
+    ncols: Optional[int] = None,
+    figsize: tuple = (3, 3),
+    constrained_layout: bool = True,
+) -> tuple:
+    """ Helper function to get a figure and a flat list of axes to draw snapshots on.
+
+    Creates a figure with ``nrows`` by ``ncols`` subplots if neither ``fig`` nor ``ax`` is given,
+    hiding subplots left unused. Returns a tuple with the figure, the list of axes, and whether
+    the figure was created.
+
+    :param int T: Number of snapshots to draw.
+    :param fig: Matplotlib figure object. Optional.
+    :param ax: Matplotlib axes object, array of axes objects, or index of the first axes in
+        ``fig`` to draw on. Optional.
+    :param nrows: Number of rows in the figure. Optional.
+    :param ncols: Number of columns in the figure. Optional.
+    :param figsize: Tuple with the dimensions of the figure. Default is ``(3, 3)``.
+    :param constrained_layout: Use a constrained layout. Default is ``True``.
+    """
+    import matplotlib.pyplot as plt
+
+    # Decide number of columns and rows if not provided.
+    if not nrows:
+        nrows = T if ncols == 1 else 1
+    if not ncols:
+        ncols = T if nrows == 1 else 1
+
+    created = fig is None and ax is None
+
+    if created:
+        fig, ax = plt.subplots(
+            nrows=nrows, ncols=ncols, figsize=figsize, constrained_layout=constrained_layout
+        )
+    if ax is None or type(ax) == int:
+        axes = fig.axes[ax or 0:]
+    else:
+        axes = [ax] if hasattr(ax, "figure") else [a for a in getattr(ax, "flat", ax)]
+        fig = axes[0].figure if fig is None else fig
+
+    if len(axes) < T:
+        raise ValueError(f"Not enough axes ({len(axes)}) to draw {T} snapshots.")
+
+    # Hide unused subplots.
+    if created:
+        for ax_ in axes[T:]:
+            ax_.set_axis_off()
+
+    return fig, axes, created
+
+
+def _get_title(TG, title, t: int, index: Optional[list] = None):
+    """ Helper function to get subplot title.
+    """
+    if title is False:
+        return None
+    if title is None:
+        return f"$t$ = {t}" if len(TG) > 1 else None
+    if title is True:
+        return index[t] if index is not None else TG[t].name
+    if type(title) == str:
+        return title
+    if type(title) == list:
+        return title[t]
+    return title

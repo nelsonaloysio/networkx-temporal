@@ -12,7 +12,7 @@
 ## \[X.Y.Z\] - DD-MM-YYYY
 
 ### Added
-- Parallelized Leiden on CPU with `leiden_communities_temporal` (NumPy/SciPy).
+- Backend `datashader` to `drawing` module; recommended for larger networks.
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
 
 ### Changed
@@ -20,6 +20,7 @@
 - Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
+- Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
 - Generator `dynamic_stochastic_block_model` keep original node IDs if `isolates=False`.
 - Generators now employ `numpy.random.default_rng` instead of a global seed number; outputs differ.
 - Graph-level `delta` attribute is now only read if `delta=None` when calling `from_unrolled`.
@@ -32,6 +33,7 @@
 
 ### Fixed
 - Function `dynamic_stochastic_block_model`: `directed` and `multigraph` defaults set as `None`.
+- Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.

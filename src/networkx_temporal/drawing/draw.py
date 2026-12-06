@@ -1,9 +1,11 @@
 from typing import Optional, Union
 
+from .datashader import draw_datashader
 from .networkx import draw_networkx
 from ..typing import Figure, Literal, StaticGraph, TemporalGraph
 
-BACKEND = Literal["networkx"]
+BACKEND = Literal["networkx", "datashader"]
+BACKENDS = list(BACKEND.__args__)
 
 
 def draw(
@@ -17,11 +19,21 @@ def draw(
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph`
         or static NetworkX graph object.
-    :param str backend: Renderer to use. Optional. Default is ``'networkx'``.
+    :param str backend: Renderer to use. Available options:
+
+        - ``'networkx'``: uses
+          `NetworkX <https://networkx.org/documentation/stable/reference/generated/networkx.drawing.nx_pylab.draw_networkx.html>`_
+          internal functions with `Matplotlib <https://matplotlib.org/>`__.
+        - ``'datashader'``: uses `Datashader <https://datashader.org/>`__,
+          plus `dask <https://dask.org/>`_ and `scikit-image <https://scikit-image.org/>`_.
+
     :param kwargs: Keyword arguments to pass to the renderer function.
     """
-    if backend is not None and backend not in BACKEND.__args__:
-        raise ValueError(f"Unknown backend, must be one of: {BACKEND.__args__}.")
+    backend = "networkx" if backend is None else backend
 
-    if backend is None or backend == "networkx":
+    if backend == "networkx":
         return draw_networkx(graph, *args, **kwargs)
+    if backend == "datashader":
+        return draw_datashader(graph, *args, **kwargs)
+
+    raise ValueError(f"Unknown backend, must be one of: {BACKENDS}.")

@@ -6,6 +6,7 @@ Drawing functions for temporal graphs.
 .. autosummary::
 
     draw
+    draw_datashader
     draw_networkx
     draw_networkx_nodes
     draw_networkx_edges
@@ -17,6 +18,7 @@ Drawing functions for temporal graphs.
 .. rubric:: Functions
 """
 
+from .datashader import draw_datashader
 from .draw import draw
 from .layout import layout, unrolled_layout
 from .networkx import (
@@ -29,6 +31,7 @@ from .networkx import (
 
 __all__ = (
     "draw",
+    "draw_datashader",
     "draw_networkx",
     "draw_networkx_nodes",
     "draw_networkx_edges",
