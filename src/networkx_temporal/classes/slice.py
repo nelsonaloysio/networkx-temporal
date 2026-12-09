@@ -17,7 +17,7 @@ def slice(
     rank_first: Optional[bool] = None,
     sort: bool = True,
     names: bool = True,
-    as_view: bool = True,
+    as_view: bool = False,
     fillna: Optional[Any] = None,
     inplace: bool = False,
     applymap: Optional[Callable[..., Any]] = None,
@@ -67,10 +67,13 @@ def slice(
 
     .. hint::
 
-        By default, `views
+        By default, independent slices are returned, which may be modified and are fast to query.
+        Set ``as_view=True`` to return read-only `views
         <https://networkx.org/documentation/stable/reference/classes/generated/networkx.classes.graphviews.subgraph_view.html>`__
-        of the original graph are returned to avoid memory overhead. If the resulting
-        snapshots need to be modified, set ``as_view=False`` to return copies instead.
+        instead, avoiding memory overhead. Note that views filter the whole original graph on each
+        edge query: methods such as :func:`~networkx_temporal.classes.TemporalGraph.size` cost
+        :math:`O(|E|)` per slice instead of :math:`O(|E_t|)`. Views also share node attributes
+        across slices.
 
     .. seealso::
 
@@ -112,9 +115,9 @@ def slice(
     :param sort: If ``True``, sort unique temporal values after slicing.
         Only applies to categorical temporal data. Default is ``True``.
     :param names: If ``True``, assigns string labels to the returned graph index based on the temporal
-    :param as_view: If ``False``, returns copies instead of `views
+    :param as_view: If ``True``, returns read-only `views
         <https://networkx.org/documentation/stable/reference/classes/generated/networkx.classes.graphviews.subgraph_view.html>`__
-        of the original graph. Default is ``True``.
+        of the original graph instead of independent copies. Default is ``False``.
     :param fillna: Value to fill null values in attribute data.
     :param inplace: If ``True``, modifies the original graph instead of returning a new one.
     :param Callable applymap: Function to apply to temporal attribute values.
@@ -188,11 +191,11 @@ def slice(
     # Check if temporal data matches graph order or size.
     if level == "node" and len(times) != G.order():
         raise ValueError(
-            f"Length of `attr` ({len(times)}) differs from number of edges ({G.size()})."
+            f"Length of `attr` ({len(times)}) differs from number of nodes ({G.order()})."
         )
     if level == "edge" and len(times) != G.size():
         raise ValueError(
-            f"Length of `attr` ({len(times)}) differs from number of nodes ({G.order()})."
+            f"Length of `attr` ({len(times)}) differs from number of edges ({G.size()})."
         )
 
     # Fill null values in attribute data.
@@ -305,20 +308,12 @@ def slice(
     indices = (edges if len(edges) > 0 else times
                ).groupby(times, observed=False).groups.values()
 
-    graphs = [
-        G.edge_subgraph(
-            edges
-            .iloc[index]
-            .apply(lambda e: (e[0], e[1], e[2]) if self.is_multigraph() else (e[0], e[1]), axis=1)
-        )
-        if len(edges) > 0
-        else G.subgraph(index)
-        for index in indices
-    ]
-
-    # Create copies instead of views.
-    if not as_view:
-        graphs = [G.copy() for G in graphs]
+    if len(edges) > 0:
+        edge_tuples = list(edges.itertuples(index=False, name=None))
+        edge_lists = [[edge_tuples[i] for i in index] for index in indices]
+        graphs = [G.edge_subgraph(e) if as_view else _edge_subgraph_copy(G, e) for e in edge_lists]
+    else:
+        graphs = [G.subgraph(index) if as_view else G.subgraph(index).copy() for index in indices]
 
     # Return existing graph object.
     if inplace:
@@ -334,3 +329,42 @@ def slice(
     if names and cats is not None:
         TG.index = [str(c) for c in cats]
     return TG
+
+
+def _edge_subgraph_copy(G, edge_list):
+    """ Builds a standalone copy of ``G.edge_subgraph(edge_list)`` straight from the edge list.
+
+    Equivalent to ``G.edge_subgraph(edge_list).copy()``, but avoids iterating the view, whose
+    filters scan the whole parent graph (``O(|E|)`` per snapshot instead of ``O(|E_t|)``).
+    Fills the adjacency dictionaries directly, as ``nx.Graph.copy`` does, skipping the per-edge
+    checks of ``add_edges_from``. Attribute dictionaries are shallow-copied.
+    """
+    H = G.__class__()
+    H.graph.update(G.graph)
+
+    directed, multigraph = G.is_directed(), G.is_multigraph()
+
+    Gnode, Gadj = G._node, G._adj
+    Hnode, Hsucc = H._node, H._adj
+
+    Hpred = H._pred if directed else Hsucc
+
+    for e in edge_list:
+        for n in e[:2]:
+            if n not in Hnode:
+                Hnode[n] = Gnode[n].copy()
+                Hsucc[n] = {}
+                if directed:
+                    Hpred[n] = {}
+
+    if multigraph:
+        for u, v, k in edge_list:
+            keydict = Hsucc[u].get(v)
+            if keydict is None:
+                keydict = Hsucc[u][v] = Hpred[v][u] = {}
+            keydict[k] = Gadj[u][v][k].copy()
+    else:
+        for u, v in edge_list:
+            Hsucc[u][v] = Hpred[v][u] = Gadj[u][v].copy()
+
+    return H

@@ -44,7 +44,7 @@ def from_snapshots(graphs: Union[dict, List[StaticGraph]]) -> TemporalGraph:
     return TG
 
 
-def to_snapshots(TG: TemporalGraph, to: Optional[FORMAT] = None, as_view: bool = True) -> list:
+def to_snapshots(TG: TemporalGraph, to: Optional[FORMAT] = None, as_view: bool = False) -> list:
     """ Returns a list of snapshots. Each snapshot is a view of the original graph, which can be
     converted to a different format using the ``to`` argument, if desired.
 
@@ -58,8 +58,9 @@ def to_snapshots(TG: TemporalGraph, to: Optional[FORMAT] = None, as_view: bool =
     :param TemporalGraph TG: Temporal graph object.
     :param str to: Package name to :func:`~networkx_temporal.classes.TemporalGraph.convert`
         the graph. Optional.
-    :param as_view: If ``False``, returns copies instead of views of the original graph.
-        Default is ``True``.
+    :param as_view: If ``True``, returns read-only `views
+        <https://networkx.org/documentation/stable/reference/classes/generated/networkx.classes.graphviews.subgraph_view.html>`__
+        of the original graph instead of independent copies. Default is ``False``.
 
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.

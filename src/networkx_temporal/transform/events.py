@@ -15,7 +15,7 @@ def from_events(
     events: list,
     directed: bool = None,
     multigraph: bool = None,
-    as_view: bool = True,
+    as_view: bool = False,
     node_attrs: Optional[list] = None,
     edge_attrs: Optional[list] = None,
 ) -> TemporalGraph:

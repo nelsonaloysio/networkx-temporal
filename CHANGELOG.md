@@ -32,6 +32,8 @@
 - Module `convert` functions accept either a static or temporal graph object as input (not lists).
 - Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
 - Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
+- Set `as_view=False` as slicing default; iterates snapshot edges in O(E_t) instead of O(E).
+- Speed up slicing with `as_view=False`: snapshots are now built directly from their edge lists.
 
 ### Deprecated
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
