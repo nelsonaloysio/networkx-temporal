@@ -1,87 +1,74 @@
-from typing import List, Optional, Union
+from numbers import Integral
+from typing import List, Optional, Tuple, Union
 from warnings import warn
 
 import networkx as nx
 import numpy as np
 import scipy.sparse as sp
 
+from .bernoulli import sample_bernoulli_edges, _clipped_fraction
+from .poisson import sample_poisson_edges
 from ..generators import transition_node_memberships
 from ...classes.factory import empty_graph
-from ...classes.types import is_static_graph, is_temporal_graph
 from ...typing import Literal, TemporalGraph, StaticGraph
 
-try:
-    from networkx import from_scipy_sparse_array
-except ImportError:
-    from networkx import from_scipy_sparse_matrix as from_scipy_sparse_array
-
 DISTRIBUTION = Literal["poisson", "bernoulli"]
-DISTRIBUTIONS = DISTRIBUTION.__args__
+DISTRIBUTIONS = list(DISTRIBUTION.__args__)
+
+# Fraction of expected edges lost to Bernoulli probabilities above one before warning.
+CLIP_WARN_THRESHOLD = 0.01
 
 
 def dynamic_stochastic_block_model(
     B: List[List[float]],
     z: List[int],
-    d: Optional[List[int]] = None,
-    d_out: Optional[List[int]] = None,
+    d: Optional[List[float]] = None,
+    d_out: Optional[List[float]] = None,
     t: Optional[int] = 1,
     transition_matrix: Optional[List[float]] = None,
-    fix_transition_prob: Optional[bool] = False,
-    directed: Optional[bool] = False,
-    multigraph: Optional[bool] = True,
-    isolates: Optional[bool] = True,
-    selfloops: Optional[bool] = False,
+    fix_transition_prob: bool = False,
+    directed: Optional[bool] = None,
+    multigraph: Optional[bool] = None,
+    isolates: bool = True,
+    selfloops: bool = False,
     create_using: Optional[Union[TemporalGraph, StaticGraph]] = None,
     distribution: DISTRIBUTION = "poisson",
-    sparse: Optional[bool] = None,
     seed: Optional[int] = None,
 ) -> TemporalGraph:
     """ Generates a dynamic stochastic block model graph.
     Returns a :class:`~networkx_temporal.classes.TemporalGraph` object.
 
-    This model is based on a dynamic SBM model [1]_, where nodes are assigned to communities
-    that may transition over time, and edges are generated based on community memberships
-    at each snapshot. Transitions are modeled as a Markov process, where the community
-    membership of node :math:`i` at time :math:`t+1`, denoted by :math:`z^{(t+1)}_i`, depends
-    only on its membership at time :math:`t`, i.e.,
+    This model is based on a dynamic SBM [1]_, where nodes are assigned to communities that may
+    transition over time, and edges are generated based on community memberships at each
+    snapshot. Transitions are modeled as a Markov process, where the community membership of
+    node :math:`i` at time :math:`t+1`, denoted by :math:`z^{(t+1)}_i`, depends only on its
+    membership at time :math:`t`, i.e.,
 
     .. math::
 
-        P(z_i^{(t+1)}) = \\tau({z_i^{(t)}}),
+        P(z_i^{(t+1)} = s \\mid z_i^{(t)} = r) = \\tau_{rs},
 
-    where :math:`\\boldsymbol{\\tau}` is the transition matrix with the same shape of the
-    block matrix :math:`\\mathbf{B}`. Adjacencies :math:`\\mathbf{A}^{(t)}` at snapshot :math:`t`
-    are sampled from a Poisson (default) or Bernoulli (if ``distribution='bernoulli'``)
-    distribution considering the temporal communities :math:`\\mathbf{z}^{(t)}`,
-    with expected adjacencies given by
+    where :math:`\\boldsymbol{\\tau}` is the transition matrix, with the same shape as the block
+    matrix :math:`\\mathbf{B}`. If the argument ``fix_transition_prob=True`` is passed, memberships
+    at every snapshot :math:`t>0` are drawn from the initial memberships instead of the most recent
+    ones, i.e., :math:`P(z_i^{(t)} = s) = \\tau({z_i^{(0)} s})` instead.
+
+    Adjacencies :math:`\\mathbf{A}^{(t)}` at snapshot :math:`t` are sampled independently per node
+    pair from a Poisson (default) or Bernoulli (if ``distribution='bernoulli'``) distribution,
+    with expected adjacency
 
     .. math::
 
-        P(
-        \\mathbf{A}^{(t)} \\vert \\mathbf{B}, \\mathbf{z}^{(t)}, \\mathbf{d}, \\mathbf{d_{out}}) =
-        \\mathbf{\\Theta_{out}} \\; \\mathbf{C} \\; \\mathbf{B} \\;
-        \\mathbf{C}^\\text{T} \\; \\mathbf{\\Theta_{in}},
+        \\mathbb{E}[\\mathbf{A}^{(t)}] = \\boldsymbol{\\Lambda}^{(t)} =
+        \\mathbf{\\Theta}^{(t)}_{out} \\; \\mathbf{C}^{(t)} \\; \\mathbf{\\Omega}^{(t)} \\;
+        \\mathbf{C}^{(t)\\text{T}} \\; \\mathbf{\\Theta}^{(t)}_{in},
 
-    where :math:`\\mathbf{C}` is the :math:`n \\times k` community assignment matrix and
-    :math:`\\mathbf{\\Theta}` are diagonal matrices of degree-correction factors given by the
-    inverse square root of the sum of expected node degrees.
-    Degree correction factors are computed based on the expected degree vectors, which are
-    fixed over time (for all snapshots), instead of based on the actual degree of nodes at each
-    snapshot.
-
-    Under the Poisson model, edge multiplicities are drawn as counts, yielding a multigraph;
-    set ``multigraph=False`` to collapse counts to a binary adjacency. Note that the Bernoulli
-    model and ``min(Poisson, 1)`` are *not* equivalent at non-vanishing density: collapsing
-    Poisson counts yields :math:`\\text{Bernoulli}(1 - e^{-\\lambda})`, not
-    :math:`\\text{Bernoulli}(\\lambda)`. For a true simple SBM graph in the dense regime,
-    use ``distribution='bernoulli'`` and ensure that the block matrix :math:`\\mathbf{B}` has
-    entries in :math:`[0, 1]`.
-
-    If ``fix_transition_prob=True``, node community transition probabilities are fixed
-    based on their initial memberships at :math:`t=0` for all :math:`t>0` snapshots; otherwise,
-    considering their most recent memberships.
-    For details on the generative model, see the
-    :func:`~networkx_temporal.generators.stochastic_block_model` function.
+    where :math:`\\mathbf{C}^{(t)}` is the :math:`n \\times k` community assignment matrix at
+    snapshot :math:`t`, after transitions. Degree-correction factors are recomputed per
+    snapshot for the current memberships, so expected degrees stay fixed over time even as
+    community sizes change. Affinities between communities (blocks) depend only on
+    :math:`\\mathbf{B}`. For details on the generative model, see
+    :func:`~networkx_temporal.generators.stochastic_block_model`.
 
     .. seealso::
 
@@ -142,7 +129,7 @@ def dynamic_stochastic_block_model(
 
     Let's plot the resulting temporal graph, coloring nodes and edges by community memberships.
     We observe that few nodes transition between communities over time as :math:`\\eta=0.9`, while
-    most edges remain within communities and node degree distribution remains similar over time:
+    most edges remain within communities and expected node degrees remain fixed over time:
 
     .. code-block:: python
 
@@ -151,15 +138,15 @@ def dynamic_stochastic_block_model(
         >>>
         >>> community = [[x for n, x in G.nodes(data="community")] for G in TG]
         >>>
-        >>> node_color = [[colors[x] for n, x in G.nodes(data="community")] for G in TG]
+        >>> node_colors = [[colors[x] for n, x in G.nodes(data="community")] for G in TG]
         >>>
-        >>> edge_color = [[colors[community[t][u]] if community[t][u] == community[t][v]
+        >>> edge_colors = [[colors[community[t][u]] if community[t][u] == community[t][v]
         ...                else "gray" for u, v in G.edges()] for t, G in enumerate(TG)]
         >>>
         >>> tx.draw(TG, figsize=(9, 2.5), layout="circular",
         ...         labels=True, node_size=120, font_size=9,
-        ...         temporal_node_color=node_color,
-        ...         temporal_edge_color=edge_color)
+        ...         temporal_node_color=node_colors,
+        ...         temporal_edge_color=edge_colors)
 
     .. image:: ../../assets/figure/generators/dynamic_stochastic_block_model.png
        :align: center
@@ -168,65 +155,82 @@ def dynamic_stochastic_block_model(
         Detectability Thresholds and Optimal Algorithms for Community Structure in Dynamic
         Networks. doi: `10.1103/PhysRevX.6.031005 <https://doi.org/10.1103/PhysRevX.6.031005>`__
 
-    :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson).
-    :param z: Community vector assigning nodes to clusters.
+
+    :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
+        communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative
+        affinities matter, not its scale.
+    :param z: Community vector assigning nodes to communities, with indices in
+        ``[0, k)`` for a :math:`k \\times k` block matrix. Sets memberships at :math:`t=0`.
     :param d: Vector of expected node degrees.
         For directed graphs, this sets the in-degree vector.
     :param d_out: Expected node out-degrees vector (for asymmetric directed graphs).
-        For directed graphs, if unset, out-degrees default to the in-degree vector ``d``.
-        For undirected graphs, this parameter is ignored.
+        If only one of ``d`` or ``d_out`` is set, the other defaults to it. If their sums
+        differ, in-degrees are rescaled to the out-degree sum.
+        Requires a directed graph; if set, ``directed`` defaults to ``True``.
     :param t: Number of snapshots to generate.
-    :param transition_matrix: Transition matrix used for snapshots.
-        If unset, nodes do not transition communities over time.
-    :param directed: Whether edges are directed. Defaults to ``False``.
-    :param multigraph: Allows parallel edges. Defaults to ``True``.
-    :param isolates: Allows isolated nodes. Default is ``True``.
+    :param transition_matrix: Matrix of shape :math:`k \\times k`, with rows summing
+        to one: entry :math:`(r, s)` is the probability of a node moving from community
+        :math:`r` to :math:`s` between snapshots. If unset, memberships are fixed.
+    :param fix_transition_prob: If ``True``, memberships at every snapshot :math:`t>0` are drawn
+        from the initial memberships ``z`` instead of the most recent ones. Only used if
+        ``transition_matrix`` is set. Default is ``False``.
+    :param directed: Whether edges are directed. Defaults to ``False``, or to ``True`` if
+        ``d_out`` is set.
+    :param multigraph: Allows parallel edges. Defaults to ``True`` for Poisson and ``False``
+        for Bernoulli, which never yields parallel edges.
+    :param isolates: Allows isolated nodes (without any connections). Default is ``True``.
         If ``False``, isolates are removed from each snapshot; remaining nodes keep their
         indices, matching positions in ``z`` and ``d``.
     :param selfloops: Allows self-loops. Default is ``False``.
-    :param create_using: Graph constructor to use.
-    :param fix_transition_prob: If ``True``, node transition probabilities refer
-        to the ground truth probabilities in every snapshot. Default is ``False``.
+    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph`
+        object or class, whose type sets whether the graph is directed and allows parallel
+        edges. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
-        simple graph and requires ``B`` entries in ``[0, 1]``.
-    :param sparse: Whether to build each snapshot from a sparse adjacency matrix.
-        Deprecated and will be removed in future versions.
-    :param seed: Random number generator state.
+        simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
+    :param seed: Integer seed for reproducibility. Optional.
 
     :note: Alias to :func:`~networkx_temporal.generators.dynamic_sbm`.
     """
-    if not (t is None or (type(t) == int and t > 0)):
+    if t is not None and (not isinstance(t, Integral) or isinstance(t, bool) or t < 1):
         raise ValueError("Number of snapshots `t` must be a positive integer.")
-    if create_using is not None:
-        if not is_static_graph(create_using) and not is_temporal_graph(create_using):
-            raise TypeError("Expected a static or temporal graph object for `create_using`.")
-        if not multigraph is None and directed is None:
-            raise ValueError(
-                "Parameters `multigraph` and `directed` are exclusive with `create_using`."
-            )
-    if sparse is not None:
-        warn("Parameter `sparse` is deprecated and will be removed in future versions.",
-             DeprecationWarning)
+    if create_using is not None and (directed is not None or multigraph is not None):
+        raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
 
+    if isinstance(create_using, type):
+        create_using = create_using()
+    if create_using is not None:
+        directed = create_using.is_directed()
+        multigraph = create_using.is_multigraph()
+
+    if multigraph is None:
+        multigraph = distribution == "poisson"
+    if directed is None:
+        directed = d_out is not None
+    if not directed and not np.allclose(B, B.T):
+        raise ValueError("Block matrix `B` must be symmetric for undirected graphs.")
+
+    create_using = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")
+    if d_out is not None and not directed:
+        raise ValueError("Argument `d_out` requires a directed graph.")
     # Block matrix as a dense float array (k x k, always small).
     B = B.toarray() if sp.issparse(B) else np.asarray(B, dtype=float)
     if B.ndim != 2 or B.shape[0] != B.shape[1]:
         raise ValueError("Block matrix `B` must be square.")
-
-    if distribution == "poisson":
-        if np.any(B < 0):
-            raise ValueError("Block matrix `B` must be non-negative for Poisson.")
-    elif distribution == "bernoulli":
-        if np.any(B < 0) or np.any(B > 1):
-            raise ValueError("Block matrix `B` must have probabilities in [0, 1] for Bernoulli.")
-    else:
+    if distribution not in DISTRIBUTIONS:
         raise ValueError(f"Invalid distribution '{distribution}'. Must be one of {DISTRIBUTIONS}.")
+    if np.any(B < 0):
+        raise ValueError("Block matrix `B` must be non-negative.")
+    if distribution == "bernoulli" and d is None and d_out is None and np.any(B > 1):
+        raise ValueError("Block matrix `B` must have probabilities in [0, 1] for Bernoulli.")
 
     communities = z
-    if len(z) < 1:
+    z_values = np.asarray(z)
+    if z_values.ndim != 1 or z_values.size < 1:
         raise ValueError("Community vector `z` must have at least one node.")
-    if any(c < 0 or c >= len(B) for c in z):
+    if not np.issubdtype(z_values.dtype, np.integer):
+        raise ValueError("Community vector `z` must contain integer community indices.")
+    if np.any(z_values < 0) or np.any(z_values >= len(B)):
         raise ValueError("Community vector `z` contains invalid community indices.")
 
     tau = transition_matrix
@@ -240,116 +244,144 @@ def dynamic_stochastic_block_model(
         if not np.allclose(row_sums, 1):
             raise ValueError("Transition matrix `tau` rows must sum to 1.")
 
-    deg = d
-    if d is not None and (len(z) != len(d) or (d_out is not None and len(d) != len(d_out))):
-        raise ValueError("Communities `z` length differs from degree vectors `deg` or `deg_out`.")
+    # Node in- and out-degree vectors; if only one is set, the other defaults to it.
+    d_in = None if d is None else np.asarray(d, dtype=float)
+    d_out = None if d_out is None else np.asarray(d_out, dtype=float)
+    d_in = d_out if d_in is None else d_in
+    d_out = d_in if d_out is None else d_out
 
-    if directed is None:
-        directed = (
-            (True if d_out is not None else False)
-            if create_using is None
-            else create_using.is_directed()
-        )
+    if d_in is not None:
+        if d_in.shape != z_values.shape or d_out.shape != z_values.shape:
+            raise ValueError("Communities `z` length differs from degree vectors `d` or `d_out`.")
+        if np.any(d_in < 0) or np.any(d_out < 0):
+            raise ValueError("Degree vectors `d` and `d_out` must be non-negative.")
+        if not np.isclose(d_in.sum(), d_out.sum()):
+            warn("Sums of in-degrees `d` and out-degrees `d_out` differ; rescaling in-degrees "
+                 "to match the out-degree sum, as each edge adds one to both.")
+            d_in = d_in * (d_out.sum() / d_in.sum())
 
-    if multigraph is None:
-        multigraph = (
-            True
-            if create_using is None
-            else create_using.is_multigraph()
-        )
-
-    # Static graph constructor.
-    create_using = getattr(
-        nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph"
-    )
-
-    # Node in- and out-degree vectors.
-    if deg is not None:
-        if directed:
-            d_in = np.array(deg)
-            if d_out is None:
-                d_out = d_in.copy()
-        else:
-            d_in = d_out = np.array(deg)
-        theta_in = d_in / np.sqrt(np.sum(d_in))
-        theta_out = d_out / np.sqrt(np.sum(d_out))
-
-    # Generate snapshots.
     TG = empty_graph(directed=directed, multigraph=multigraph)
+    seeds = np.random.SeedSequence(seed).spawn(t or 1)
 
-    for ti in range(t or 1):
-        rng = np.random.default_rng(seed + ti if seed is not None else None)
+    clipped = 0.0
+    for ti, ss in enumerate(seeds):
+        edge_seed, transition_seed = ss.spawn(2)
+        rng = np.random.default_rng(edge_seed)
 
         # Transition nodes to communities based on current or initial memberships.
         if ti > 0 and tau is not None:
             communities = transition_node_memberships(
                 communities=z if fix_transition_prob else communities,
                 transition_matrix=tau,
-                seed=seed + ti if seed is not None else None
+                seed=transition_seed,
             )
 
         comm = np.asarray(communities)
 
-        # Rate/probability matrix P[i, j] = B[z_i, z_j], i.e. Θ_out · C · B · C^T · Θ_in.
-        # Since C is one-hot, the matrix product is a block gather (avoids forming C explicitly).
-        P = B[np.ix_(comm, comm)].astype(float, copy=True)
+        # Expected adjacency factors, Lambda[i, j] = W[z_i, z_j] * a_i * b_j.
+        W, a, b = _expected_adjacency(B, comm, d_out, d_in, directed=directed, selfloops=selfloops)
 
-        # Remove self-loops if specified.
-        if not selfloops:
-            np.fill_diagonal(P, 0.0)
-        # Take upper triangle for undirected graphs (one draw per unordered pair).
-        if not directed:
-            P = np.triu(P)
-        # Degree-correction factors (fixed expected degrees, not per-snapshot degrees).
-        if deg is not None:
-            P *= theta_out[:, None]
-            P *= theta_in[None, :]
-
-        # Rescale so the expected edge count matches the target degree sum.
-        total_expected_edges = float(P.sum())
-        if deg is not None:
-            total_target_edges = float(np.sum(d_out)) if directed else float(np.sum(d_in)) / 2.0
-        else:
-            total_target_edges = total_expected_edges
-        scaling_factor = 0.0 if total_expected_edges <= 0 else (
-            total_target_edges / total_expected_edges)
-        P *= scaling_factor
-
-        # Sample the adjacency matrix from the chosen distribution.
         if distribution == "poisson":
-            A = rng.poisson(P)
-        elif distribution == "bernoulli":
-            np.clip(P, 0.0, 1.0, out=P)
-            A = rng.binomial(1, P)
-
-        # Collapse parallel edges for simple graphs.
-        if not multigraph:
-            A = np.minimum(A, 1)
-
-        # Build the snapshot graph from the adjacency matrix.
-        if sparse:
-            # NOTE: CSR from dense array stores no explicit zeros.
-            A = sp.csr_matrix(A)
-            G = from_scipy_sparse_array(A, parallel_edges=multigraph, create_using=create_using)
+            src, dst = sample_poisson_edges(W, comm, a, b, directed, selfloops, rng)
         else:
-            G = nx.from_numpy_array(A, parallel_edges=multigraph, create_using=create_using)
+            src, dst = sample_bernoulli_edges(W, comm, a, b, directed, selfloops, rng)
+            clipped = max(clipped, _clipped_fraction(W, comm, a, b, directed))
+            if clipped > CLIP_WARN_THRESHOLD:
+                warn(f"Bernoulli probabilities exceeded one for some node pairs, losing up to "
+                      f"{100 * clipped:.1f}% of expected edges in a snapshot; expected degrees of "
+                      f"high-degree nodes differ from `d`. Consider lowering the largest degrees.")
 
-        G = nx.relabel_nodes(G, mapping={n: int(n) for n in G.nodes()})
-        nx.set_node_attributes(
-            G,
-            {n: int(comm[n]) for n in G.nodes()},
-            "community"
-        )
-        nx.set_edge_attributes(G, ti, "time")
+        # Build the snapshot graph; simple graphs collapse parallel edges on insertion.
+        G = create_using()
+
+        G.add_nodes_from((i, {"community": c}) for i, c in enumerate(comm.tolist()))
+        G.add_edges_from(zip(src.tolist(), dst.tolist()), weight=1, time=ti)
+
         if not isolates:
             G.remove_nodes_from(list(nx.isolates(G)))
+
         TG.append(G)
 
     return TG
 
 
-def dynamic_sbm(*args, **kwargs) -> TemporalGraph:
-    """ Generates a dynamic stochastic block model graph.
-    Alias to :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`.
+def _expected_adjacency(
+    B: np.ndarray,
+    comm: np.ndarray,
+    d_out: Optional[np.ndarray],
+    d_in: Optional[np.ndarray],
+    directed: bool,
+    selfloops: bool,
+) -> Tuple[np.ndarray, Optional[np.ndarray], Optional[np.ndarray]]:
+    """ Returns factors ``(W, a, b)`` of the expected adjacency
+    ``Lambda[i, j] = W[z_i, z_j] * a_i * b_j`` for the current community memberships.
+
+    Without degrees, ``W = B`` and ``a = b = None`` (unit weights). With degrees,
+    ``a_i = d_out_i / D_out[z_i]`` and ``b_i = d_in_i / D_in[z_i]`` sum to one within each
+    community, and ``W = diag(x) B diag(y)`` is balanced so that each community's expected
+    out- and in-degree sums match ``D_out`` and ``D_in``, discounting excluded self-pairs.
     """
+    if d_out is None:
+        return B, None, None
+
+    k = B.shape[0]
+    D_out = np.bincount(comm, weights=d_out, minlength=k)
+    D_in = np.bincount(comm, weights=d_in, minlength=k)
+    a = np.divide(d_out, D_out[comm], out=np.zeros_like(d_out), where=D_out[comm] > 0)
+    b = np.divide(d_in, D_in[comm], out=np.zeros_like(d_in), where=D_in[comm] > 0)
+
+    # Without self-loops, a fraction Q_r of each community's internal rate falls on self-pairs.
+    E = B.copy()
+    if not selfloops:
+        Q = np.bincount(comm, weights=a * b, minlength=k)
+        E[np.diag_indices(k)] *= 1.0 - Q
+
+    x, y = _balance(E, D_out, D_in, directed=directed)
+    return x[:, None] * B * y[None, :], a, b
+
+
+def _balance(
+    E: np.ndarray,
+    row_sums: np.ndarray,
+    col_sums: np.ndarray,
+    directed: bool,
+    tol: float = 1e-10,
+    max_iter: int = 10000,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """ Finds non-negative scalings ``x`` and ``y`` such that ``diag(x) E diag(y)`` has the
+    given row and column sums (Sinkhorn-Knopp), with ``x = y`` if undirected (symmetric
+    scaling with geometric-mean updates). Raises an error if the zero pattern of ``E`` does not
+    admit a solution.
+    """
+    rows, cols = row_sums > 0, col_sums > 0
+    x, y = rows.astype(float), cols.astype(float)
+
+    for _ in range(max_iter):
+        Ey = E @ y
+        if np.any(Ey[rows] <= 0):
+            break
+        if directed:
+            x = np.divide(row_sums, Ey, out=np.zeros_like(x), where=rows)
+            Ex = E.T @ x
+            if np.any(Ex[cols] <= 0):
+                break
+            y = np.divide(col_sums, Ex, out=np.zeros_like(y), where=cols)
+        else:
+            x = y = np.sqrt(np.divide(x * row_sums, Ey, out=np.zeros_like(x), where=rows))
+
+        r = x * (E @ y)
+        c = y * (E.T @ x)
+        err = max(np.max(np.abs(r[rows] / row_sums[rows] - 1), initial=0),
+                  np.max(np.abs(c[cols] / col_sums[cols] - 1), initial=0))
+        if err < tol:
+            return x, y
+
+    raise ValueError(
+        "Expected degrees `d` cannot be matched with the zero pattern of block matrix `B` for the "
+        "current community memberships (communities with positive degree sum but no connections)."
+    )
+
+
+def dynamic_sbm(*args, **kwargs) -> TemporalGraph:
     return dynamic_stochastic_block_model(*args, **kwargs)
+dynamic_sbm.__doc__ = dynamic_stochastic_block_model.__doc__ + "\n:meta private:"

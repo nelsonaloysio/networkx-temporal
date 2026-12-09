@@ -21,23 +21,32 @@
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
-- Generator `dynamic_stochastic_block_model` keep original node IDs if `isolates=False`.
+- Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
+  with `d` only relative affinities in `B` matter (not scale); if `isolates=False`, original node
+  IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
+  default, with undirected self-loops of an expected value `lambda_ii/2` to account for `deg(n)+2`.
 - Generators now employ `numpy.random.default_rng` instead of a global seed number; outputs differ.
 - Graph-level `delta` attribute is now only read if `delta=None` when calling `from_unrolled`.
 - High-level `convert` function loads sequences of static graphs into a temporal graph by default.
 - Module `convert` functions accept either a static or temporal graph object as input (not lists).
+- Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
+- Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
 
 ### Deprecated
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
 - Parameter `gamma` from `modularity_spectral` deprecated for `resolution` (submodule convention).
 
 ### Fixed
-- Function `dynamic_stochastic_block_model`: `directed` and `multigraph` defaults set as `None`.
+- Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
+  directed graphs if `d_out` is set, and `directed` and `multigraph` defaults set to `None`.
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`.
+
+### Removed
+- Parameter `sparse` from `stochastic_block_model` and `dynamic_{sbm,stochastic_block_model}`.
 
 ## \[1.4.5\] - 09-11-2026
 
