@@ -13,7 +13,7 @@ def fediverse_graph(
 ) -> TemporalDiGraph:
     """ Returns a temporal graph of interactions between users of a federated social media platform.
 
-    The Fedivertex (or Fediverse) [15]_ dataset contains temporal data of the interactions between
+    The Fedivertex (or Fediverse) [13]_ dataset contains temporal data of the interactions between
     users of several federated decentralized social media platforms, such as Mastodon.
 
     .. rubric:: Example
@@ -42,7 +42,7 @@ def fediverse_graph(
     :note: Wrapper for the ``GraphLoader`` class from
         `fedivertex <https://pypi.org/project/fedivertex/>`__ (PyPI).
 
-    .. [15] Kaggle. Fedivertex: The Fediverse Graph Dataset.
+    .. [13] Kaggle. Fedivertex: The Fediverse Graph Dataset.
         url: `kaggle.com/datasets/marcdamie/fediverse-graph-dataset/data
         <https://www.kaggle.com/datasets/marcdamie/fediverse-graph-dataset/data>`__.
     """

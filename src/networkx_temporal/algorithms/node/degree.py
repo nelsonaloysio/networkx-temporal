@@ -11,7 +11,7 @@ def degree(
     weight: Optional[str] = None
 ) -> Union[dict, int]:
     """ Returns node degrees.
-    Defined [2]_ for temporal graphs as the degree sum over time:
+    Defined [4]_ for temporal graphs as the degree sum over time:
 
     .. math::
 
@@ -23,10 +23,9 @@ def degree(
     :math:`j` is a node in the neighborhood :math:`\\mathcal{N}(i)`,
     :math:`G` is a snapshot in the temporal graph :math:`\\mathcal{G}`,
     and :math:`\\mathbf{A}` is the adjacency matrix, optionally weighted by an edge-level
-    ``weight`` attribute. For multigraphs, adjacencies are weighted by the number of
-    parallel edges, unless ``weight=False``.
+    ``weight`` attribute. For multigraphs, edge weights are parallel edge counts, unless ``weight=False``.
 
-    .. [2] Kim, H. & Anderson, R. (2012). Temporal node centrality in complex networks.
+    .. [4] Kim, H. & Anderson, R. (2012). Temporal node centrality in complex networks.
        Physical Review E, 85(2). doi: `10.1103/PhysRevE.85.026107
        <https://doi.org/10.1103/PhysRevE.85.026107>`__
 
@@ -47,7 +46,7 @@ def in_degree(
     weight: Optional[str] = None
 ) -> Union[dict, int]:
     """ Returns node in-degrees.
-    Defined [2]_ for temporal graphs as the in-degree sum over time:
+    Defined [4]_ for temporal graphs as the in-degree sum over time:
 
     .. math::
 
@@ -58,8 +57,7 @@ def in_degree(
     :math:`j` is a node in the neighborhood :math:`\\mathcal{N}(i)`,
     :math:`G` is a snapshot in the temporal graph :math:`\\mathcal{G}`,
     and :math:`\\mathbf{A}` is the adjacency matrix, optionally weighted by an edge-level
-    ``weight`` attribute. For multigraphs, adjacencies are weighted by the number of
-    parallel edges, unless ``weight=False``.
+    ``weight`` attribute. For multigraphs, edge weights are parallel edge counts, unless ``weight=False``.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
@@ -78,7 +76,7 @@ def out_degree(
     weight: Optional[str] = None
 ) -> Union[dict, int]:
     """ Returns node out-degrees.
-    Defined [2]_ for temporal graphs as the out-degree sum over time:
+    Defined [4]_ for temporal graphs as the out-degree sum over time:
 
     .. math::
 
@@ -89,8 +87,7 @@ def out_degree(
     :math:`j` is a node in the neighborhood :math:`\\mathcal{N}(i)`,
     :math:`G` is a snapshot in the temporal graph :math:`\\mathcal{G}`,
     and :math:`\\mathbf{A}` is the adjacency matrix, optionally weighted by an edge-level
-    ``weight`` attribute. For multigraphs, adjacencies are weighted by the number of
-    parallel edges, unless ``weight=False``.
+    ``weight`` attribute. For multigraphs, edge weights are parallel edge counts, unless ``weight=False``.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
@@ -109,7 +106,7 @@ def degree_centrality(
     nbunch: Optional[Any] = None,
 ) -> Union[dict, int]:
     """ Returns node degree centralities.
-    Defined [2]_ as the fraction of connected nodes, i.e.,
+    Defined [4]_ as the fraction of connected nodes, i.e.,
 
     .. math::
 
@@ -137,7 +134,7 @@ def in_degree_centrality(
     nbunch: Optional[Any] = None,
 ) -> Union[dict, int]:
     """ Returns node in-degree centralities.
-    Defined [2]_ as the fraction of connected nodes, i.e.,
+    Defined [4]_ as the fraction of connected nodes, i.e.,
 
     .. math::
 
@@ -164,7 +161,7 @@ def out_degree_centrality(
     nbunch: Optional[Any] = None,
 ) -> Union[dict, int]:
     """ Returns node out-degree centralities.
-    Defined [2]_ as the fraction of connected nodes, i.e.,
+    Defined [4]_ as the fraction of connected nodes, i.e.,
 
     .. math::
 

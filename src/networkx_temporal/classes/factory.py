@@ -51,7 +51,7 @@ def temporal_graph(
         `MultiGraph <https://networkx.org/documentation/stable/reference/classes/multigraph.html>`__.
         Defaults to ``True``.
     :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
-        as template. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
+        as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     """
     if create_using is not None and (directed is not None or multigraph is not None):
         raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")

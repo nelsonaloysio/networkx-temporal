@@ -48,7 +48,8 @@ def leiden_communities_temporal(
     gains.
 
     The ``afterburner`` filter for synchronous sweeps is adapted from Jet [2]_ for temporal
-    settings.
+    settings, which evaluates local moves in advance with respect to an increase in multislice
+    modularity.
 
     .. [2] Gilbert, M. S. et al. (2024).
        Jet: Multilevel Graph Partitioning on Graphics Processing Units.
@@ -98,7 +99,8 @@ def leiden_communities_temporal(
     salt = 0 if seed is None else int(_mix32(np.uint64(seed & 0xFFFFFFFF), np))
 
     def scale_cols(M, coef):
-        """ Folds a per-column factor into a CSR matrix's values."""
+        """ Folds a per-column factor into a CSR matrix's values.
+        """
         out = M.copy()
         out.data = out.data * coef[M.indices]
         return out
@@ -106,7 +108,8 @@ def leiden_communities_temporal(
     def make_level(adj, D):
         """ Per-level buffers shared by every sweep of a level: the one-hot values
         and indptr, the row expansions of ``D`` and ``adj``, the scaled degree
-        matrix and its self term. Allocated once per level. """
+        matrix and its self term. Allocated once per level.
+        """
         n = adj.shape[0]
         d_rows = xp.repeat(xp.arange(D.shape[0], dtype=xp.int64),
                            xp.diff(D.indptr).astype(xp.int64))
@@ -151,7 +154,8 @@ def leiden_communities_temporal(
     def relabel(labels, bound):
         """ Relabel to a contiguous 0..k-1 range. Sort-free and sync-free:
         the label range is bounded by ``bound``, so a presence mask plus prefix
-        sum replaces ``xp.unique``'s sort and its output-size host round-trip. """
+        sum replaces ``xp.unique``'s sort and its output-size host round-trip.
+        """
         present = xp.zeros(bound, dtype=xp.int64)
         present[labels] = 1
         return (xp.cumsum(present) - 1)[labels]
@@ -161,7 +165,8 @@ def leiden_communities_temporal(
         is ``M`` with a per-column factor already folded in (shared sparsity).
         Pure elementwise product plus a segment sum, so no gather, no expansion,
         no budget chunking. ``rows`` is ``M``'s row expansion, passed pre-computed
-        so it is shared with the other per-row kernels on the same matrix. """
+        so it is shared with the other per-row kernels on the same matrix.
+        """
         out = xp.zeros(M.shape[0], dtype=xp.float64)
         if M.nnz == 0:
             return out
@@ -171,7 +176,8 @@ def leiden_communities_temporal(
     def argmax_label(n, node, cand, gain):
         """ Best gain per node and the label attaining it. Ties within the gain
         threshold resolve to the largest label, through a float64 scatter-max
-        (exact below 2**53), so the choice is deterministic on both devices. """
+        (exact below 2**53), so the choice is deterministic on both devices.
+        """
         best = xp.full(n, -xp.inf, dtype=xp.float64)
         xpx.scatter_max(best, node, gain)
         winner = gain >= best[node] - epsilon
@@ -184,7 +190,8 @@ def leiden_communities_temporal(
 
         Returns ``(volume, keys_vol, node, cand, conn, own, q)`` where ``conn`` has
         self-loops removed on own pairs and ``q`` is the unnormalized multislice
-        quality :math:`\\sum_c [W_c - \\sum_s \\beta_s V_{cs}^2]`, kept on device. """
+        quality :math:`\\sum_c [W_c - \\sum_s \\beta_s V_{cs}^2]`, kept on device.
+        """
         P = one_hot(lv, comm)
         volume = volumes(lv, comm, lv.n)
         v_rows = xp.repeat(lv.idx, xp.diff(volume.indptr).astype(xp.int64))
@@ -201,7 +208,8 @@ def leiden_communities_temporal(
         """ Unnormalized multislice quality of ``comm`` on a level, without the supra
         product: same-community entries of ``adj`` (self-loops included) minus the
         per-slice null term. Aggregation preserves it, so on any level it equals the
-        level-0 quality of the composed partition. Kept on device. """
+        level-0 quality of the composed partition. Kept on device.
+        """
         same = comm[lv.adj_rows] == comm[lv.adj.indices]
         volume = volumes(lv, comm, lv.n)
         v_rows = xp.repeat(lv.idx, xp.diff(volume.indptr).astype(xp.int64))
@@ -216,7 +224,8 @@ def leiden_communities_temporal(
         existing labels). The best partition seen is tracked on device (no sync),
         and returned instead of the last one if a sweep lowered the objective.
         Returns ``(comm, state, sweeps)``; ``state`` is the ``evaluate`` output for
-        ``comm`` when still valid (reused by refinement), else ``None``. """
+        ``comm`` when still valid (reused by refinement), else ``None``.
+        """
         n = lv.n
         comm = comm.copy()
         best_q, best_comm = xp.asarray(-xp.inf), comm
@@ -270,7 +279,8 @@ def leiden_communities_temporal(
 
         Every part stays connected: a merge follows an edge into a part whose
         members cannot leave in the same sweep (non-singletons never move, and a
-        singleton that is the target of a surviving merge is anchored). """
+        singleton that is the target of a surviving merge is anchored).
+        """
         n = lv.n
         if state is None:
             state = evaluate(lv, comm)
@@ -357,7 +367,8 @@ def leiden_communities_temporal(
         the lower into the higher label. Used by refinement, where two singletons
         would otherwise merge into each other and swap labels, and by local moving
         when ``afterburner=False``. Plain ``sort`` instead of ``unique``:
-        ``searchsorted`` tolerates duplicates. """
+        ``searchsorted`` tolerates duplicates.
+        """
         if idx.shape[0] == 0:
             return idx
         keys = xp.sort(source * xp.int64(n_labels) + dest)
@@ -598,7 +609,8 @@ def leiden_communities_temporal(
 def _mix32(x, xp):
     """ MurmurHash3's 32-bit finalizer, elementwise on ``uint64``: a bijection on
     32-bit values that scatters consecutive inputs. Explicit ``uint64`` constants
-    keep the arithmetic unsigned on NumPy 1.x, NumPy 2.x and CuPy alike. """
+    keep the arithmetic unsigned on NumPy 1.x, NumPy 2.x and CuPy alike.
+    """
     m = xp.uint64(0xFFFFFFFF)
     x = x & m
     x = ((x ^ (x >> xp.uint64(16))) * xp.uint64(0x85EBCA6B)) & m
@@ -666,7 +678,8 @@ def _csr_keys(M, n_cols, rows=None):
 
 
 def _gather(keys, data, query):
-    """ ``M[row, col]`` for coordinate keys, zero where the entry is absent."""
+    """ ``M[row, col]`` for coordinate keys, zero where the entry is absent.
+    """
     xp, _ = _module_of(data)
     if keys.shape[0] == 0:
         return xp.zeros(query.shape[0], dtype=data.dtype)

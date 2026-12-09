@@ -79,7 +79,8 @@ def _clipped_fraction(
 ) -> float:
     """ Approximate fraction of expected edges lost by capping Bernoulli probabilities at one,
     ``sum(max(0, Lambda - 1)) / sum(Lambda)`` over ordered node pairs, computed per block
-    pair from sorted weights without forming ``Lambda``. """
+    pair from sorted weights without forming ``Lambda``.
+    """
     if a is None:
         return 0.0  # Without degrees, probabilities are entries of B in [0, 1].
 

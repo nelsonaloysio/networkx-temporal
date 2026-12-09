@@ -24,7 +24,7 @@ def school_graph() -> TemporalMultiDiGraph:
 
     .. rubric:: Example
 
-    To load the dataset already sliced into yearly snapshots:
+    To load the dataset already sliced into daily snapshots:
 
     .. code-block:: python
 

@@ -23,8 +23,8 @@ def leiden_communities(
     backend: Optional[BACKEND] = "networkx_temporal",
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
-    """ Leiden algorithm for community detection.
-    Optimizes
+    """ Leiden algorithm [1]_ for community detection.
+    By default optimizes
     :func:`~networkx_temporal.algorithms.modularity_multislice` if ``graph`` is a
     :class:`~networkx_temporal.classes.TemporalGraph` object, or
     :func:`~networkx_temporal.algorithms.modularity` if ``graph`` is a static NetworkX graph
@@ -49,13 +49,12 @@ def leiden_communities(
 
     .. seealso::
 
-        - The `Examples → GPU acceleration → Leiden communities
-          <../examples/gpu.html#leiden-communities>`__ page for usage examples.
-        - The `Examples → GPU acceleration → Compare running times
-          <../examples/gpu.html#compare-running-times>`__
-          and `Examples → GPU acceleration → Compare detection accuracy
-          <../examples/gpu.html#compare-detection-accuracy>`__
-          sections for efficiency/efficacy comparisons.
+        The `Examples → GPU acceleration → Leiden communities
+        <../examples/gpu.html#leiden-communities>`__ page for examples.
+
+    .. [1] V. A. Traag, L. Waltman, N. J. van Eck (2019).
+       From Louvain to Leiden: guaranteeing well-connected communities.
+       Scientific Reports, 9(1), 5233.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
@@ -242,8 +241,7 @@ def _leiden_communities_cugraph(graph: StaticGraph, **kwargs):
 
 
 def _leiden_multislice_gpu(graph: Union[TemporalGraph, StaticGraph], **kwargs):
-    """ Parallelized multislice Leiden algorithm on GPU.
-    :meta private:
+    """ Parallelized multislice Leiden algorithm on GPU.\n\n:meta private:
     """
     warn("The `leiden_multislice_gpu` function is deprecated in favor of  `leiden_communities"
          "(..., backend='cupy', device='gpu')` and will be removed in a future release.",

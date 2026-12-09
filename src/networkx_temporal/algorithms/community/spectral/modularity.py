@@ -19,7 +19,7 @@ def spectral_clustering_modularity(
     device: Literal["cpu", "gpu"] = DEVICE
 ) -> List[int]:
     """ Spectral clustering via the modularity operator.
-    Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`.
+    Only implemented for undirected graphs.
 
     Given a (supra-)adjacency matrix, computes the eigenvectors associated with the :math:`k`
     largest eigenvalues of the (supra-)modularity matrix and clusters the resulting embedding with
@@ -48,14 +48,14 @@ def spectral_clustering_modularity(
 
     Relaxing :math:`\\mathbf{C}` to a real-valued matrix with orthonormal columns, the trace is
     maximized by the leading :math:`k` eigenvectors of :math:`\\mathbf{M}`. Rows of the embedding
-    are rescaled to unit :math:`\\ell_2`-norm before clustering [1]_.
+    are rescaled to unit :math:`\\ell_2`-norm before clustering [3]_.
     The null model is applied implicitly as a linear operator to avoid materializing
     :math:`\\mathbf{M}` as a dense matrix. Requires ``adj`` to be symmetric (undirected graph)
     and specifying the number of communities ``k`` in advance. Reduces to
     :func:`~networkx_temporal.algorithms.modularity` maximization if ``offsets`` is unset.
 
     :param adj: Adjacency or supra-adjacency matrix in CSR format.
-        Accepts dense NumPy (CPU) or sparse SciPy/CuPy (GPU) matrices.
+        Accepts NumPy/SciPy (CPU) or CuPy (GPU) matrices.
     :param k: Number of communities or number of eigenvectors computed.
     :param offsets: List of starting node indices for each snapshot in the graph.
         Obtained by :func:`~networkx_temporal.classes.TemporalGraph.offsets`, or
@@ -75,6 +75,8 @@ def spectral_clustering_modularity(
           Used by default if ``NX_GPU_AUTOCONFIG=1`` is set on the environment on import.
 
     :note: Full GPU acceleration requires cuML on NVIDIA CUDA-enabled hardware.
+    :note: Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`
+        for static/temporal graphs as input.
     """
     from .spectral import _resolve_pathway
     xp, _, KMeans, eigsh, LinearOperator = _resolve_pathway(device)

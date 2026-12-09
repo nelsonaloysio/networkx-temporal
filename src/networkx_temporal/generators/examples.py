@@ -26,10 +26,10 @@ def example_sbm_graph() -> TemporalMultiGraph:
         >>> TG = tx.generators.example_sbm_graph()
         >>> print(TG)
 
-        TemporalMultiGraph (t=3) with 75 nodes and 589 edges
+        TemporalMultiGraph (t=3) with 75 nodes and 620 edges
 
     Which corresponds to the graph generated with
-    :func:`~networkx_temporal.generators.dynamic_sbm` as follows:
+    :func:`~networkx_temporal.generators.dynamic_stochastic_block_model` as follows:
 
     .. code-block:: python
 

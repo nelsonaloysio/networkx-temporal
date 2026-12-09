@@ -4,7 +4,7 @@ import numpy as np
 
 
 def community_matrix_from_vector(*community_vectors: np.ndarray) -> np.ndarray:
-    """ Converts a community vector to a matrix.
+    """ Converts a community vector into a matrix.
 
     :param community_vectors: Community assignment vector(s) with shape ``(n_nodes,)``.
     """
@@ -296,6 +296,8 @@ def generate_degree_vector(
 
     .. image:: ../../assets/figure/generators/generate_degree_vector.png
        :align: center
+
+    |
 
     :param nodes: An ``int`` with the number of nodes in the network
         or a ``list`` with the number of nodes in each community (their sizes).

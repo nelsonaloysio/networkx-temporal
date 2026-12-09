@@ -20,7 +20,10 @@ def collegemsg_graph() -> TemporalMultiDiGraph:
     at time :math:`t`. The dataset spans 1,899 students and 59,835 messages over 193 days.
 
     Edges have a ``'time'`` attribute indicating the date the message was sent, following
-    the ``'YYYY-MM-DD HH:MM'`` format, e.g., ``'2002-04-05 17:30'``.
+    the ``'YYYY-MM-DD HH:MM'`` format, e.g., ``'2002-04-05 17:30'``; see the snippet below
+    for a conversion example.
+
+    By default, the returned graph is sliced into daily periods, for a total of 193 snapshots.
 
     .. rubric:: Example
 
