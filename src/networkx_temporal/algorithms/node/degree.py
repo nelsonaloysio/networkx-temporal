@@ -1,3 +1,4 @@
+from numbers import Number
 from typing import Any, Optional, Union
 
 from ...classes.types import is_static_graph
@@ -198,14 +199,14 @@ def _degree(
 
     degrees = getattr(TG, degree)(nbunch=nbunch, weight=weight)
 
-    if nbunch is not None and any(type(d) == int for d in degrees):
-        return sum([d for d in degrees if type(d) == int])
+    # Single node: sum over snapshots where it exists, or None if it exists in none.
+    if nbunch is not None and degrees and all(d is None or isinstance(d, Number) for d in degrees):
+        present = [d for d in degrees if d is not None]
+        return sum(present) if present else None
 
     degree_sum = {}
     for deg in degrees:
-        if deg is None:
-            continue
-        for n, d in deg:
+        for n, d in (deg or ()):
             degree_sum[n] = degree_sum.get(n, 0) + d
 
     return degree_sum
