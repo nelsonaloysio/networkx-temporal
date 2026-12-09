@@ -245,9 +245,7 @@ def _leiden_multislice_gpu(graph: Union[TemporalGraph, StaticGraph], **kwargs):
     """ Parallelized multislice Leiden algorithm on GPU.
     :meta private:
     """
-    warn(
-        "The `leiden_multislice_gpu` function is deprecated in favor of  `leiden_communities"
-        "(..., backend='cupy', device='gpu')` and will be removed in a future release.",
-        DeprecationWarning
-    )
+    warn("The `leiden_multislice_gpu` function is deprecated in favor of  `leiden_communities"
+         "(..., backend='cupy', device='gpu')` and will be removed in a future release.",
+         DeprecationWarning, stacklevel=2)
     return leiden_communities_temporal(graph, **{**kwargs, "device": "gpu"})
