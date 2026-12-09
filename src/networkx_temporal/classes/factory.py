@@ -6,8 +6,8 @@ from ..typing import StaticGraph, TemporalGraph
 
 def temporal_graph(
     t: Optional[int] = None,
-    directed: Optional[bool] = False,
-    multigraph: Optional[bool] = True,
+    directed: Optional[bool] = None,
+    multigraph: Optional[bool] = None,
     create_using: Optional[Union[TemporalGraph, StaticGraph]] = None,
 ) -> TemporalGraph:
     """ Returns a temporal graph with ``t`` snapshots. Similar to
@@ -55,7 +55,7 @@ def temporal_graph(
     """
     if create_using is not None and (directed is not None or multigraph is not None):
         raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
-    if type(create_using) is type:
+    if isinstance(create_using, type):
         create_using = create_using()
 
     if create_using is not None:
@@ -69,8 +69,8 @@ def temporal_graph(
 
 
 def empty_graph(
-    directed: Optional[bool] = False,
-    multigraph: Optional[bool] = True,
+    directed: Optional[bool] = None,
+    multigraph: Optional[bool] = None,
     create_using: Optional[Union[TemporalGraph, StaticGraph]] = None,
 ) -> TemporalGraph:
     """ Returns a temporal graph with zero snapshots. Similar to

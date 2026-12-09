@@ -87,7 +87,7 @@ class TemporalABC(metaclass=ABCMeta):
             raise TypeError(f"Argument `t` must be an integer, received: {type(t)}.")
         if t < 0:
             raise ValueError(f"Argument `t` must be a non-negative integer, received: {t}.")
-        if type(create_using) == type:
+        if isinstance(create_using, type):
             create_using = create_using()
 
         self._directed = create_using.is_directed()

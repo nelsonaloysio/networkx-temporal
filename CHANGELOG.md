@@ -50,7 +50,8 @@
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
-- Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`.
+- Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
+  and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.
 
 ### Removed
 - Parameter `sparse` from `stochastic_block_model` and `dynamic_{sbm,stochastic_block_model}`.
