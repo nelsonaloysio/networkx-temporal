@@ -125,7 +125,7 @@ def slice(
     """
     if apply_func is not None:
         warn("TemporalGraph slice `apply_func` argument is deprecated in favor of `applymap` and "
-             "will be removed in a future release.", DeprecationWarning)
+             "will be removed in a future release.", DeprecationWarning, stacklevel=2)
         if applymap is None:
             applymap = apply_func
     if attr is None and bins is None:

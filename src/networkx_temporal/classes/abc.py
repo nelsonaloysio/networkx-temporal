@@ -274,7 +274,7 @@ class TemporalABC(metaclass=ABCMeta):
         :meta private:
         """
         warn("TemporalGraph `names` property is deprecated in favor of `index` and will be removed"
-             " in a future release.", DeprecationWarning)
+             " in a future release.", DeprecationWarning, stacklevel=2)
         return self.index
 
     @names.setter
@@ -284,7 +284,7 @@ class TemporalABC(metaclass=ABCMeta):
         :meta private:
         """
         warn("TemporalGraph `names` setter is deprecated in favor of `index` and will be removed"
-             " in a future release.", DeprecationWarning)
+             " in a future release.", DeprecationWarning, stacklevel=2)
         self.index = names
 
     # -- Graph-specific methods -- #
