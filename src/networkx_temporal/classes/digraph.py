@@ -23,7 +23,7 @@ class TemporalDiGraph(TemporalGraph, nx.DiGraph if NX_CACHED_PROP else object):
         The :class:`~networkx_temporal.classes.TemporalGraph` class documentation for details on
         its implemented methods.
 
-    :param int t: Number of temporal graphs to initialize. Optional. Default is ``1``.
+    :param int t: Number of snapshots to initialize. Optional.
 
     :note: Documentation on inherited methods is available only if ``networkx>=2.8.1``.
     """

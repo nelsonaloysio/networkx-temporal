@@ -18,7 +18,7 @@ def spectral_clustering_laplacian(
     device: Literal["cpu", "gpu"] = DEVICE,
 ) -> List[int]:
     """ Spectral clustering via the Laplacian operator.
-    Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`.
+    Only implemented for undirected graphs.
 
     Given a (supra-)adjacency matrix, computes the eigenvectors associated with the :math:`k`
     smallest eigenvalues of the graph Laplacian and clusters the resulting embedding with
@@ -37,19 +37,19 @@ def spectral_clustering_laplacian(
     and :math:`\\mathbf{L} = \\mathbf{D} - \\mathbf{A}` is the unnormalized Laplacian.
     In this case, rows of the embeddings are also rescaled to unit :math:`\\ell_2`-norm before
     clustering to correct for the degree-dependent factor :math:`\\sqrt{d_i}` carried by the
-    eigenvectors of :math:`\\hat{\\mathbf{L}}` [1]_. The number of communities/clusters :math:`k`
+    eigenvectors of :math:`\\hat{\\mathbf{L}}` [3]_. The number of communities/clusters :math:`k`
     must be provided in advance.
 
     Unlike the Bethe-Hessian, spectral clustering of the Laplacian yields decreasing performance
     in sparse graphs. Note that the construction is equivalent to the Bethe-Hessian with
     :math:`r = 1`.
 
-    .. [1] A. Ng, M. Jordan, and Y. Weiss. (2001). On spectral clustering: Analysis and an
+    .. [3] A. Ng, M. Jordan, and Y. Weiss (2001). On spectral clustering: Analysis and an
        algorithm. In: Dietterich, T., Becker, S., Ghahramani, Z. (eds.) Advances in Neural
        Information Processing Systems, 14. MIT Press.
 
     :param adj: Adjacency or supra-adjacency matrix in CSR format.
-        Accepts dense NumPy (CPU) or sparse SciPy/CuPy (GPU) matrices.
+        Accepts NumPy/SciPy (CPU) or CuPy (GPU) matrices.
     :param k: Number of communities. If unset, estimate from the number of negative eigenvalues.
     :param normalized: Whether to use the normalized Laplacian construction.
     :param n_init: Number of random initializations for :math:`k`-means.
@@ -64,6 +64,8 @@ def spectral_clustering_laplacian(
           Used by default if ``NX_GPU_AUTOCONFIG=1`` is set on the environment on import.
 
     :note: Full GPU aceleration requires cuML on NVIDIA CUDA-enabled hardware.
+    :note: Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`
+        for static/temporal graphs as input.
     """
     from .spectral import _resolve_pathway
     xp, xsp, KMeans, eigsh, _ = _resolve_pathway(device)

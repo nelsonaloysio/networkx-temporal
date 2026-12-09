@@ -201,8 +201,8 @@ def to_adjacency_matrix(
         or ``device='gpu'``, respectively. The resulting matrix can be made dense with
         ``.todense()``.
 
-    :param graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
-            object.
+    :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
+        graph object.
     :param weight: Edge attribute name to use as weight.
         ``None`` treats all weights as 1. Default: ``'weight'``.
     :param str device: Device to use for computation. Available choices:
@@ -323,7 +323,8 @@ def to_supra_adjacency_matrix(
     .. note::
 
         Supports CPU and GPU computation with SciPy or CuPy, by setting ``device='cpu'`` (default)
-        or ``device='gpu'``, respectively. The resulting matrix can be made dense with ``.todense()``.
+        or ``device='gpu'``, respectively. The resulting matrix can be made dense with
+        ``.todense()``.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.

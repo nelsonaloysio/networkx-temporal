@@ -21,7 +21,7 @@ def modularity(
 ) -> Union[float, List[float]]:
     """ Returns the modularity of a graph.
 
-    Modularity [8]_ measures the fraction of edges in a graph that fall within communities,
+    Modularity [10]_ measures the fraction of edges in a graph that fall within communities,
     compared to their expected number in a random graph with the same degree sequence.
     Higher values may indicate more internal connections than expected by chance.
     It is commonly defined as:
@@ -39,7 +39,7 @@ def modularity(
     :math:`\\mathbf{A}` is the adjacency matrix,
     :math:`d` are node in/out-degrees,
     :math:`c` are their communities,
-    and :math:`\\gamma = 1` (default) is the resolution parameter [4]_,
+    and :math:`\\gamma = 1` (default) is the resolution parameter [6]_,
     where smaller values favor larger communities, including negative values.
 
     This can be reduced to a summation over communities, which is more efficient to compute:
@@ -62,7 +62,7 @@ def modularity(
         The :func:`~networkx_temporal.algorithms.modularity_multislice` function for a temporal
         generalization of the metric.
 
-    .. [8] A. Clauset, M. E. J. Newman, C. Moore (2004). Finding community structure in very
+    .. [10] A. Clauset, M. E. J. Newman, C. Moore (2004). Finding community structure in very
         large networks. Phys. Rev. E 70.6 (2004).
         doi: `10.1103/PhysRevE.70.066111 <https://doi.org/10.1103/PhysRevE.70.066111>`__.
 
@@ -125,7 +125,7 @@ def modularity_multislice(
 ) -> float:
     """ Returns the MS-modularity of a temporal graph.
 
-    Multislice modularity [9]_ is a generalization of the metric for multiplex graphs, where each
+    Multislice modularity [11]_ is a generalization of the metric for multiplex graphs, where each
     layer corresponds to a temporal graph snapshot. Temporal node copies are connected across time
     by interlayer edges ("couplings"), as in an `unrolled graph
     <../examples/convert.html#unrolled-temporal-graph>`__, so the expected fraction of intra-layer
@@ -163,7 +163,7 @@ def modularity_multislice(
     :math:`2\\mu = \\sum_{j,r} \\left( k_j^{(r)} + \\sum_s \\omega_j^{(sr)} \\right)`
     is the sum of all intra- and inter-layer edge weights in this matrix.
 
-    .. [9] P. J. Mucha et al. (2010). Community Structure in Time-Dependent,
+    .. [11] P. J. Mucha et al. (2010). Community Structure in Time-Dependent,
        Multiscale, and Multiplex Networks. Science, 328, 876--878.
        doi: `10.1126/science.1184819 <https://doi.org/10.1126/science.1184819>`__.
 
@@ -225,7 +225,7 @@ def modularity_spectral(
     :func:`~networkx_temporal.utils.to_scipy`, respectively.
     Supports mixed-membership (soft) assignments.
 
-    The spectral modularity [10]_ for a matrix of community assignments :math:`\\mathbf{C}` is
+    The spectral modularity [12]_ for a matrix of community assignments :math:`\\mathbf{C}` is
     computed as
 
     .. math::
@@ -248,7 +248,7 @@ def modularity_spectral(
     and :math:`\\gamma = 1` (default) is the resolution parameter, where larger values lead to
     smaller communities.
 
-    .. [10] Newman, M. E. J. (2006). Modularity and community structure in networks.
+    .. [12] Newman, M. E. J. (2006). Modularity and community structure in networks.
        Proceedings of the National Academy of Sciences, 103(23), 8577-8582.
 
     :param adj: Square adjacency matrix. Accepts dense (NumPy) or sparse (SciPy) matrices.

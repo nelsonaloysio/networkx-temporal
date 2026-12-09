@@ -54,6 +54,9 @@ class TemporalABC(metaclass=ABCMeta):
     :class:`~networkx_temporal.classes.TemporalDiGraph`,
     :class:`~networkx_temporal.classes.TemporalMultiGraph`,
     and :class:`~networkx_temporal.classes.TemporalMultiDiGraph`.
+
+    :param int t: Number of snapshots to initialize. Optional.
+    :param object create_using: Static graph to use as constructor.
     """
     convert = convert.convert
     copy = copy
@@ -105,7 +108,8 @@ class TemporalABC(metaclass=ABCMeta):
                     warn("NetworkX version <2.8.1: inherited methods will be undocumented.")
 
     def __getitem__(self, t: Any) -> StaticGraph:
-        """ Returns snapshot from a given interval. """
+        """ Returns snapshot from a given interval.
+        """
         if len(self.graphs) == 0:
             raise IndexError("Temporal graph is empty (t=0), cannot index snapshots.")
         if type(t) == int and (t >= len(self) or t < -len(self)):
@@ -123,25 +127,29 @@ class TemporalABC(metaclass=ABCMeta):
         return TG
 
     def __iter__(self) -> iter:
-        """ Returns iterator over slices in the temporal graph. """
+        """ Returns iterator over slices in the temporal graph.
+        """
         if len(self.graphs) == 0:
             self.add_snapshot()  # Ensure at least one snapshot for iteration.
             # raise IndexError("Temporal graph is empty (t=0), cannot iterate snapshots.")
         return iter(self.graphs)
 
     def __len__(self) -> int:
-        """ Returns number of slices in the temporal graph. """
+        """ Returns number of slices in the temporal graph.
+        """
         return len(self.graphs)
 
     def __setitem__(self, t: Any, G: StaticGraph) -> None:
-        """ Sets snapshot for a given interval. """
+        """ Sets snapshot for a given interval.
+        """
         if type(t) == int:
             self.graphs[t] = G
         elif type(t) == str:
             self.graphs[self.index.index(t)] = G
 
     def __str__(self) -> str:
-        """ Returns string representation of the class. """
+        """ Returns string representation of the class.
+        """
         return f"Temporal"\
                f"{'Multi' if self.is_multigraph() else ''}"\
                f"{'Di' if self.is_directed() else ''}"\
@@ -159,7 +167,6 @@ class TemporalABC(metaclass=ABCMeta):
         Returns number of snapshots. Implemented for cohesiveness with ``__str__`` representation.
 
         :getter: Returns number of snapshots.
-        :rtype: int
 
         :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.__len__`.
         """
@@ -180,7 +187,7 @@ class TemporalABC(metaclass=ABCMeta):
         :getter: Returns temporal graph data.
         :setter: Sets temporal graph data. Accepts a list, tuple, or dictionary of NetworkX graphs.
             Passing a dictionary will set the ``index`` property to its keys.
-        :rtype: list
+        :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.snapshots`.
         """
         return self.__dict__.get("_graphs", None)
 
@@ -222,7 +229,6 @@ class TemporalABC(metaclass=ABCMeta):
 
         :getter: Returns index of temporal graph snapshots.
         :setter: Sets index of temporal graph snapshots.
-        :rtype: list
         """
         return self.__dict__.get("_index", range(len(self)))
 
@@ -252,7 +258,6 @@ class TemporalABC(metaclass=ABCMeta):
 
         :getter: Returns temporal graph name.
         :setter: Sets temporal graph name.
-        :rtype: str
         """
         return self.graph.get("name", None)
 
@@ -289,7 +294,7 @@ class TemporalABC(metaclass=ABCMeta):
 
     # -- Graph-specific methods -- #
 
-    def edge(self, *edge) -> Optional[List[str]]:
+    def edge(self, *edge) -> dict:
         """ Returns a dictionary mapping each edge to their temporal attributes,
         with snapshot indices as keys and dictionaries as values.
 
@@ -297,7 +302,7 @@ class TemporalABC(metaclass=ABCMeta):
         """
         return {t: G.edges[edge] for t, G in self.items() if G.has_edge(*edge)}
 
-    def node(self, node) -> Optional[List[str]]:
+    def node(self, node) -> dict:
         """ Returns a dictionary mapping each node to their temporal attributes,
         with snapshot indices as keys and dictionaries as values.
 
@@ -305,7 +310,7 @@ class TemporalABC(metaclass=ABCMeta):
         """
         return {t: G.nodes[node] for t, G in self.items() if G.has_node(node)}
 
-    def edges(self, *args, copies: Optional[bool] = None, **kwargs) -> Optional[List[str]]:
+    def edges(self, *args, copies: Optional[bool] = None, **kwargs) -> list:
         """ Returns a mapping of edges and temporal data.
 
         :param copies: If set, returns a single list of edges across all snapshots,
@@ -317,7 +322,7 @@ class TemporalABC(metaclass=ABCMeta):
             return [G.edges(*args, **kwargs) for G in self]
         return self.temporal_edges(copies=copies, *args, **kwargs)
 
-    def nodes(self, *args, copies: Optional[bool] = None, **kwargs) -> dict:
+    def nodes(self, *args, copies: Optional[bool] = None, **kwargs) -> list:
         """ Returns a mapping of nodes and temporal data.
 
         :param copies: If set, returns a single list of nodes across all snapshots,
@@ -487,7 +492,7 @@ class TemporalABC(metaclass=ABCMeta):
             ]
         return [sum(self[i].order() for i in range(t)) for t in range(len(self))]
 
-    def order(self, copies: Optional[bool] = None) -> int:
+    def order(self, copies: Optional[bool] = None) -> Union[int, List[int]]:
         """ Returns number of nodes in the temporal graph.
 
         :param copies: If ``True``, consider multiple instances of the same node in different
@@ -512,7 +517,8 @@ class TemporalABC(metaclass=ABCMeta):
             raise TypeError(f"Argument `G` must be a valid NetworkX graph, received: {type(G)}.")
         self.graphs.remove(G)
 
-    def size(self, weight: Optional[bool] = None, copies: Optional[bool] = None) -> int:
+    def size(self, weight: Optional[bool] = None, copies: Optional[bool] = None
+             ) -> Union[int, List[int]]:
         """ Returns number of edges in the temporal graph.
 
         :param weight: The edge attribute that holds the numerical value used as a weight.

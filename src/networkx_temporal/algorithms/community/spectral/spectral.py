@@ -26,6 +26,7 @@ def spectral_clustering(
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
     """ Spectral clustering of a temporal or static graph.
+    Only implemented for undirected graphs.
 
     High-level function that dispatches to CPU or GPU devices based on ``device``.
     This function builds the (supra-)adjacency matrix of a static or temporal graph and
@@ -65,6 +66,8 @@ def spectral_clustering(
     :param kwargs: Keyword arguments to pass to the backend caller.
 
     :note: Full GPU aceleration requires cuML on NVIDIA CUDA-enabled hardware.
+    :note: Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`
+        for static/temporal graphs as input.
     """
     if device not in ("cpu", "gpu"):
         raise ValueError(f"Unsupported device: '{device}', expects 'cpu' or 'gpu'.")

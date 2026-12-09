@@ -30,8 +30,10 @@ def travian_graph(
     may change or leave their alliances at any point, or may not belong to any alliance at all.
 
     Note that the original dataset contains duplicate edges (same source, target, and timestamp),
-    which may be removed by setting ``drop_duplicates=True``. Nodes without a ``'community'`` or
-    in isolated alliances may also be removed by setting ``alliances_only=True``.
+    which may be removed by setting ``drop_duplicates=True``. Nodes without a ``'community'``
+    attribute or in isolated alliances may also be removed by setting ``alliances_only=True``.
+
+    By default, the returned graph is sliced into daily periods, for a total of 30 snapshots.
 
     .. rubric:: Example
 

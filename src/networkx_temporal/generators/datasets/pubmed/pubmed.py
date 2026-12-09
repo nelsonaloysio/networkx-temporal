@@ -18,7 +18,7 @@ DATA_URL = "https://zenodo.org/records/17860933/files/pubmed-features.csv.zip"
 def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGraph:
     """ Returns the PubMed temporal graph.
 
-    The PubMed [13]_ temporal [14]_ dataset is a citation network where nodes represent scientific
+    The PubMed [14]_ temporal [15]_ dataset is a citation network where nodes represent scientific
     papers in the PubMed database, and a directed edge from node :math:`u` to node :math:`v` at
     time :math:`t` indicates that paper :math:`u` cited paper :math:`v` at time :math:`t`.
     The dataset spans 19,717 papers and 44,335 citations over a period of 42 years, from 1967
@@ -30,6 +30,8 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
     If ``features`` is ``True``, nodes will have additional attributes corresponding to the
     TF-IDF scores of specific words in each paper's abstract. If the features file is not present
     in the specified ``root`` directory, it will be downloaded from a remote repository.
+
+    By default, the returned graph is sliced into yearly periods, for a total of 42 snapshots.
 
     .. rubric:: Example
 
@@ -44,13 +46,13 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
 
         TemporalDiGraph (t=42) named 'PubMed' with 19717 nodes and 44335 edges
 
-    .. [13] Namata et al. (2012).
+    .. [14] Namata et al. (2012).
         Query-driven Active Surveying for Collective Classification.
         Workshop on Mining and Learning with Graphs (MLG), Edinburgh, Scotland, UK, 2012.
         url: `people.cs.vt.edu/~bhuang/papers/namata-mlg12.pdf
         <https://people.cs.vt.edu/~bhuang/papers/namata-mlg12.pdf>`__.
 
-    .. [14] Passos, N.A.R.A., Carlini, E., Trani, S. (2024).
+    .. [15] Passos, N.A.R.A., Carlini, E., Trani, S. (2024).
         Deep Community Detection in Attributed Temporal Graphs: Experimental Evaluation of
         Current Approaches. In Proceedings of the 3rd GNNet Workshop: Graph Neural Networking
         Workshop. The 20th International Conference on emerging Networking EXperiments and
@@ -113,7 +115,8 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
 
 
 def _download_pubmed_features(filepath: str) -> None:
-    """ Downloads the PubMed node features file to root directory. """
+    """ Downloads the PubMed node features file to root directory.
+    """
     try:
         with open(filepath, "wb") as f:
             f.write(urllib.request.urlopen(DATA_URL, timeout=15).read())

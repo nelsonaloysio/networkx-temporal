@@ -182,9 +182,8 @@ def dynamic_stochastic_block_model(
         If ``False``, isolates are removed from each snapshot; remaining nodes keep their
         indices, matching positions in ``z`` and ``d``.
     :param selfloops: Allows self-loops. Default is ``False``.
-    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph`
-        object or class, whose type sets whether the graph is directed and allows parallel
-        edges. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
+    :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
+        as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.

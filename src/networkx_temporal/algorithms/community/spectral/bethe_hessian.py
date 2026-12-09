@@ -21,7 +21,7 @@ def spectral_clustering_bethe_hessian(
     device: Literal["cpu", "gpu"] = DEVICE,
 ) -> List[int]:
     """ Spectral clustering via the Bethe-Hessian operator.
-    Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`.
+    Only implemented for undirected graphs.
 
     Given a (supra-)adjacency matrix, constructs the Bethe-Hessian matrix
 
@@ -53,7 +53,7 @@ def spectral_clustering_bethe_hessian(
         structures.
 
     :param adj: Adjacency or supra-adjacency matrix in CSR format.
-        Accepts dense NumPy (CPU) or sparse SciPy/CuPy (GPU) matrices.
+        Accepts NumPy/SciPy (CPU) or CuPy (GPU) matrices.
     :param k: Number of communities. If unset, estimate from the number of negative eigenvalues.
     :param r: Regularizer parameter. If unset, estimate from the graph's degree distribution.
     :param max_k: Maximum number of eigenpairs to compute when ``k`` is None.
@@ -70,6 +70,8 @@ def spectral_clustering_bethe_hessian(
           Used by default if ``NX_GPU_AUTOCONFIG=1`` is set on the environment on import.
 
     :note: Full GPU aceleration requires cuML on NVIDIA CUDA-enabled hardware.
+    :note: Also available via :func:`~networkx_temporal.algorithms.spectral_clustering`
+        for static/temporal graphs as input.
     """
     from .spectral import _resolve_pathway
     xp, xsp, KMeans, eigsh, _ = _resolve_pathway(device)

@@ -56,7 +56,7 @@ class TemporalGraph(TemporalABC, nx.Graph if NX_CACHED_PROP else object):
           and :class:`~networkx_temporal.classes.TemporalMultiDiGraph` classes for other temporal
           graph types with directed and/or multiple edges among node pairs.
 
-    :param int t: Number of temporal graphs to initialize. Optional. Default is ``1``.
+    :param int t: Number of snapshots to initialize. Optional.
 
     :note: Documentation on inherited methods is available only if ``networkx>=2.8.1``.
     """

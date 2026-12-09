@@ -33,14 +33,14 @@ nodes each continuously mix over time (decreasing assortativity):
    >>>
    >>> TG = tx.TemporalGraph()
    >>>
-   >>> for r in [0, .125, .25, .375]:
-   ...     p = tx.generate_block_matrix(k=5, p=.9-r, q=.1+r)
+   >>> for r in [.05, .1, .15, .2]:
+   ...     p = tx.generate_block_matrix(k=5, p=1-r, q=0+r)
    ...     G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=10)
    ...     TG.add_snapshot(G)
    >>>
    >>> print(TG)
 
-   TemporalGraph (t=4) with 25 nodes and 426 edges
+   TemporalGraph (t=4) with 25 nodes and 293 edges
 
 Let's plot the graphs, with colors representing communities and within-community edges:
 
@@ -122,8 +122,6 @@ fails to retrieve the true communities (ground truths) in the network:
 
 .. image:: ../../assets/figure/notebook/networkx-temporal-04-community_10_0.png
    :align: center
-
-Next, let's try considering the network's temporal information to see if we can improve the results.
 
 Running the same algorithm separately on each of the generated snapshots retrieves the correct
 clusters only on the first graph (:math:`t=0`). In addition, community indices (represented by their
@@ -215,9 +213,9 @@ Let's compare the values obtained considering static, snapshot, and multislice g
    ...    Q = [round(q, 3) for q in Q]
    ...    print(f"{m}: Q = {Q} (mean: {mean:.3f})")
 
-   Static: C = [0.475, 0.479, 0.531, 0.556] (mean: 0.510)
-   Snapshot: C = [0.323, 0.487, 0.517, 0.386] (mean: 0.428)
-   Multislice: C = [0.323, 0.589, 0.68, 0.808] (mean: 0.600)
+   Static: Q = [0.332, 0.302, 0.315, 0.219] (mean: 0.292)
+   Snapshot: Q = [0.565, 0.468, 0.386, 0.259] (mean: 0.419)
+   Multislice: Q = [0.565, 0.468, 0.386, 0.23] (mean: 0.412)
 
 Snapshot-based optimization of modularity returned values of :math:`Q` that are higher than those
 obtained by optimizing it on the static or multislice graphs, but they do not correspond to the
@@ -235,9 +233,9 @@ tightly knit communities, with comparatively fewer connections to the rest of th
    ...    conductance = [round(c, 3) for c in conductance]
    ...    print(f"{m}: C = {conductance} (mean: {mean:.3f})")
 
-   Static: C = [0.449, 0.419, 0.464, 0.493] (mean: 0.456)
-   Snapshot: C = [0.323, 0.487, 0.463, 0.371] (mean: 0.411)
-   Multislice: C = [0.323, 0.589, 0.68, 0.808] (mean: 0.600)
+   Static: C = [0.336, 0.363, 0.356, 0.442] (mean: 0.374)
+   Snapshot: C = [0.233, 0.323, 0.414, 0.495] (mean: 0.366)
+   Multislice: C = [0.233, 0.323, 0.414, 0.572] (mean: 0.386)
 
 We see how the assumption that communities are assortative structures leads to suboptimal results
 as it is not shared by this network, which becomes decreasingly assortative over time.
@@ -256,7 +254,7 @@ for the partitioning:
    >>> Q_ms = tx.modularity_multislice(TG, multislice_assignments, interslice_weight=1)
    >>> print(f"Multislice: Q_ms = {Q_ms:.3f}")
 
-   Multislice: Q_ms = 0.205
+   Multislice: Q_ms = 0.519
 
 In this case, the value obtained from multislice Leiden optimization corresponds to the ground
 truth communities. A better description of the network is achieved by considering its temporal

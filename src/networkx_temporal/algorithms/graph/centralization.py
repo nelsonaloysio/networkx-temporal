@@ -19,7 +19,7 @@ def centralization(
 ) -> Union[float, List[float]]:
     """ Returns the centralization of a graph.
 
-    Centralization [6]_ is defined as the sum of differences between the most central node's
+    Centralization [8]_ is defined as the sum of differences between the most central node's
     centrality and each of the other nodes' centralities, divided by the maximum theoretical sum of
     values in a graph with the same properties, such as order, size, and edge directionality.
     It is calculated as:
@@ -75,7 +75,7 @@ def centralization(
 
         1.0
 
-    .. [6] Freeman, L.C. (1979).
+    .. [8] Freeman, L.C. (1979).
         Centrality in Social Networks I: Conceptual Clarification.
         Social Networks 1, 215--239.
         doi: `10.1016/0378-8733(78)90021-7 <https://doi.org/10.1016/0378-8733(78)90021-7>`__
@@ -120,7 +120,7 @@ def degree_centralization(
 ) -> Union[float, List[float]]:
     """ Returns the degree centralization of a graph.
 
-    The degree centralization [1]_ of a graph is the sum of differences between the centrality of
+    The degree centralization [3]_ of a graph is the sum of differences between the centrality of
     the most central node and each of the other nodes' centralities, divided by the maximum
     theoretical sum of values in a graph with the same order, size, and edge directionality,
     i.e., a `star graph
@@ -249,8 +249,8 @@ def _degree_centralization(
     self_loops: bool = False,
     isolates: bool = False,
 ) -> Union[float, List[float]]:
-    """ Returns the degree, in-degree, or out-degree centralization of a graph. """
-
+    """ Returns the degree, in-degree, or out-degree centralization of a graph.
+    """
     if degree not in ("degree", "in_degree", "out_degree"):
         raise ValueError(
             "Argument `degree` expects one of ('degree', 'in_degree', 'out_degree')."
