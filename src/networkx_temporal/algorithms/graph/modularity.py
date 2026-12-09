@@ -8,8 +8,7 @@ import scipy.sparse as sp
 from ...classes import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
 from ...utils import map_attr_to_nodes, partition_nodes
-from ...utils.convert import to_numpy, to_scipy
-from typing import Optional, Union
+from ...utils.convert import to_scipy
 
 
 def modularity(
@@ -18,7 +17,7 @@ def modularity(
     weight: Optional[str] = "weight",
     resolution: Optional[float] = 1.0,
     spectral: bool = False,
-    sparse: bool = False,
+    sparse: bool = True,
 ) -> Union[float, List[float]]:
     """ Returns the modularity of a graph.
 
@@ -79,8 +78,7 @@ def modularity(
         If ``False``, use `NetworkX modularity
         <https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.community.quality.modularity.html>`__
         (default).
-    :param sparse: Whether to use a sparse matrix representation for the spectral method.
-        Only applicable if ``spectral=True``. Default is ``False``.
+    :param sparse: Deprecated; always builds sparse matrices.
     """
     resolution = 1 if resolution is None else resolution
 
@@ -90,18 +88,21 @@ def modularity(
         raise TypeError("Resolution expects a numeric value.")
     if weight is not None and type(weight) != str:
         raise TypeError("Weight expects a string.")
+    if sparse is not True:
+        warn("Parameter `sparse` of `modularity` is deprecated and will be removed in a future "
+             "release.", DeprecationWarning, stacklevel=2)
 
     if spectral:
-        fnc = modularity_spectral
-        kwargs = {"weight": weight, "resolution": resolution, "directed": graph.is_directed()}
+        kwargs = {"resolution": resolution, "directed": graph.is_directed()}
         assignments = communities
         if type(communities) in (str, dict):
-            # Map to (n,) array or (n, k) matrix.
+            # Map to (n,) array or (n, k) matrix, per snapshot if temporal.
             assignments = map_attr_to_nodes(graph, communities, index=False)
-        to_matrix = to_scipy if sparse else to_numpy
-        if is_static_graph(graph) or is_temporal_graph(graph):
-            graph = to_matrix(graph, weight=weight)
-        return fnc(graph, assignments, **kwargs)
+        # Edge weights are applied when building the matrices (one per snapshot if temporal).
+        adj = to_scipy(graph, weight=weight)
+        if is_static_graph(graph):
+            return modularity_spectral(adj, assignments, **kwargs)
+        return [modularity_spectral(A, z, **kwargs) for A, z in zip(adj, assignments)]
 
     else:
         fnc = nx.algorithms.community.quality.modularity
@@ -120,7 +121,7 @@ def modularity_multislice(
     resolution: Optional[float] = 1.0,
     interslice_weight: Optional[float] = 1.0,
     weight: Optional[str] = "weight",
-    spectral: bool = False
+    spectral: bool = False,
 ) -> float:
     """ Returns the MS-modularity of a temporal graph.
 
@@ -216,7 +217,7 @@ def modularity_spectral(
     communities: object,
     resolution: Optional[float] = 1.0,
     directed: Optional[bool] = None,
-    weight: Optional[Union[str, bool]] = True,
+    weight: bool = True,
     gamma: Optional[float] = None,
 ) -> float:
     """ Returns the modularity of a graph spectrum. Expects a dense or sparse ``adj``
@@ -260,25 +261,22 @@ def modularity_spectral(
         ``to_undirected()`` when reciprocal edge weights are equal, and self-loops are
         counted twice, following NetworkX. If ``None`` (default), it is inferred from
         whether ``adj`` is symmetric.
-    :param weight: Whether to consider edge weights. If ``False``, all nonzero entries
-        are treated as ``1``. Default is ``True``.
+    :param weight: Whether to consider edge weights. If ``False``, nonzero entries are binarized
+        to ``1``, so parallel edges in multigraphs count only once. Default is ``True``.
     :param gamma: Deprecated in favor of ``resolution``.
     """
     if is_static_graph(adj) or is_temporal_graph(adj):
         raise TypeError(f"Expected a dense or sparse adjacency matrix, got {type(adj)}.")
+    if not isinstance(weight, (bool, np.bool_)):
+        raise TypeError("Argument `weight` must be a boolean.")
     if gamma is not None:
-        warn(
-            "Parameter `gamma` for `modularity_spectral` is deprecated in favor of `resolution` "
-            "and will be removed in a future release.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        warn("Parameter `gamma` for `modularity_spectral` is deprecated in favor of `resolution` "
+             "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
         if resolution not in (None, 1.0, gamma):
             raise ValueError("Received conflicting values for `resolution` and `gamma`.")
         resolution = gamma
 
     resolution = 1.0 if resolution is None else resolution
-    weight = True if weight is None else weight
 
     adj = adj if sp.issparse(adj) else np.asarray(adj)
     n_nodes = adj.shape[0]
@@ -294,7 +292,8 @@ def modularity_spectral(
         # Symmetrize as DiGraph.to_undirected (exact if reciprocal weights match), and count
         # self-loops twice in degrees and within-community weight (NetworkX convention).
         adj = adj.maximum(adj.T) if sp.issparse(adj) else np.maximum(adj, adj.T)
-        adj = adj + (sp.diags(adj.diagonal()) if sp.issparse(adj) else np.diag(np.diag(adj)))
+        adj = adj + (sp.diags(adj.diagonal(), dtype=adj.dtype)
+                     if sp.issparse(adj) else np.diag(np.diag(adj)))
 
     # Total edge weight: 2m if undirected (symmetric), m if directed.
     total = adj.sum()

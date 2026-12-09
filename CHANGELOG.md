@@ -23,6 +23,7 @@
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
+- Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
 - Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
   with `d` only relative affinities in `B` matter (not scale); if `isolates=False`, original node
   IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
@@ -39,6 +40,7 @@
 ### Deprecated
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
 - Parameter `gamma` from `modularity_spectral` deprecated for `resolution` (submodule convention).
+- Parameter `sparse` from `modularity` deprecated, always builds SciPy matrix if `spectral=True`.
 
 ### Fixed
 - Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
@@ -46,6 +48,7 @@
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
+- Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
