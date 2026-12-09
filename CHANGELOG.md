@@ -24,6 +24,7 @@
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
 - Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
+- Function `temporal_degree` returns `None` for nodes not in any snapshot (instead of `{}`).
 - Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
   with `d` only relative affinities in `B` matter (not scale); if `isolates=False`, original node
   IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
@@ -52,6 +53,7 @@
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
+- Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
   and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.

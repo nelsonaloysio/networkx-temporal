@@ -1,9 +1,9 @@
 from ..typing import TemporalGraph
+from collections.abc import Iterable
 from functools import wraps
 from typing import Any, Callable, List, Optional, Union
 
 import networkx as nx
-from networkx.exception import NetworkXError
 
 from ..typing import Literal, TemporalGraph, StaticGraph
 
@@ -134,20 +134,21 @@ def _degree(
     degree: Literal["degree", "in_degree", "out_degree"],
     nbunch: Any = None,
     weight: str = None,
-) -> Union[dict, int]:
+) -> list:
     """ Return the degree view of a temporal graph.
     """
     if degree not in ("degree", "in_degree", "out_degree"):
         raise ValueError("Argument `degree` not in ('degree', 'in_degree', 'out_degree').")
 
-    def _degree_view(G: nx.Graph) -> nx.classes.reportviews.DegreeView:
-        # Avoid raising exception when `nbunch` is a node (e.g., an int) not in `G`.
-        try:
-            return getattr(G, degree)(nbunch=nbunch, weight=weight)
-        except NetworkXError:
-            return getattr(G, degree)(nbunch=[], weight=weight)
+    # A single node if it is a node of any snapshot; otherwise, an iterable of nodes.
+    single = nbunch is not None and any(nbunch in G for G in self)
+    if nbunch is not None and not single:
+        if not isinstance(nbunch, Iterable):
+            return [None] * len(self)  # Not a node of any snapshot.
+        nbunch = list(nbunch)
 
-    degrees = [_degree_view(G) for G in self]
-    if nbunch is None or isinstance(nbunch, (list, tuple)):
-        return degrees
-    return [d if type(d) == int else None for d in degrees]
+    # A number for a node in `G`, a view for many nodes, or None for a node not in `G`.
+    return [
+        None if single and nbunch not in G else getattr(G, degree)(nbunch, weight=weight)
+        for G in self
+    ]

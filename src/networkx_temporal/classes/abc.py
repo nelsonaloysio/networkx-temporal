@@ -595,10 +595,13 @@ class TemporalABC(metaclass=ABCMeta):
         """ Return number of unique interactions.
         Equivalent to :func:`~networkx_temporal.classes.TemporalGraph.size` with ``copies=False``.
 
+        In contrast with :func:`~networkx_temporal.classes.TemporalGraph.total_size`,
+        this function does not consider edge weights.
+
         .. seealso::
 
             The :func:`~networkx_temporal.classes.TemporalGraph.total_size` method for the sum of
-            edges in all snapshots.
+            weighted edges in all snapshots.
         """
         return self.size(copies=False)
 
@@ -624,7 +627,7 @@ class TemporalABC(metaclass=ABCMeta):
         """
         return self.order(copies=True)
 
-    def total_size(self, weight: Optional[str] = "weight") -> int:
+    def total_size(self, weight: Optional[str] = None) -> Union[int, float]:
         """ Return sum of edges from all snapshots.
         Equivalent to :func:`~networkx_temporal.classes.TemporalGraph.size` with ``copies=True``.
 
