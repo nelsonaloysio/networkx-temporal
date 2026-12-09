@@ -65,8 +65,9 @@ def from_pandas(
     """
     if create_using is not None and (directed is not None or multigraph is not None):
         raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
-    if type(create_using) is type:
+    if isinstance(create_using, type):
         create_using = create_using()
+
     if create_using is not None:
         directed = create_using.is_directed()
         multigraph = create_using.is_multigraph()
