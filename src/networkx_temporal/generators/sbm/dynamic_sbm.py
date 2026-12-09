@@ -181,7 +181,8 @@ def dynamic_stochastic_block_model(
     :param directed: Whether edges are directed. Defaults to ``False``.
     :param multigraph: Allows parallel edges. Defaults to ``True``.
     :param isolates: Allows isolated nodes. Default is ``True``.
-        If ``False``, nodes are re-indexed after removing isolates from graph.
+        If ``False``, isolates are removed from each snapshot; remaining nodes keep their
+        indices, matching positions in ``z`` and ``d``.
     :param selfloops: Allows self-loops. Default is ``False``.
     :param create_using: Graph constructor to use.
     :param fix_transition_prob: If ``True``, node transition probabilities refer
@@ -343,11 +344,6 @@ def dynamic_stochastic_block_model(
         if not isolates:
             G.remove_nodes_from(list(nx.isolates(G)))
         TG.append(G)
-
-    if not isolates:
-        # Re-index nodes after removing isolates.
-        mapping = {n: i for i, n in enumerate(dict.fromkeys(TG.temporal_nodes(copies=True)))}
-        TG.graphs = list(map(lambda G: nx.relabel_nodes(G, mapping, copy=True), TG))
 
     return TG
 
