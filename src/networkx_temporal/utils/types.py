@@ -1,9 +1,9 @@
 from collections import Counter
-from typing import Any, Union
+from collections.abc import Iterable, Mapping, Sequence, Set
+from numbers import Integral, Real
+from typing import Any
 
 import networkx as nx
-
-from ..typing import StaticGraph, TemporalGraph
 
 
 def is_events_graph(events: list) -> bool:
@@ -19,13 +19,13 @@ def is_events_graph(events: list) -> bool:
     :param list events: List of 3-tuple or 4-tuple edge-level events.
     """
     # (u, v, t)
-    if len(events[0]) == 3 and all(type(e[2]) == int for e in events):
+    if len(events[0]) == 3 and all(_is_int(e[2]) for e in events):
         return True
     # (u, v, t, e), where e is an integer in (-1, 1)
-    elif len(events[0]) == 4 and all(e[-1] in (-1, 1) for e in events):
+    elif len(events[0]) == 4 and all(_is_int(e[-1]) and e[-1] in (-1, 1) for e in events):
         return True
     # (u, v, t, e), where e is a (non-negative) float defining the duration of the interaction
-    elif len(events[0]) == 4 and all(type(e[-1]) == float and e[-1] >= 0 for e in events):
+    elif len(events[0]) == 4 and all(_is_float(e[-1]) and e[-1] >= 0 for e in events):
         return True
     return False
 
@@ -46,7 +46,7 @@ def is_events_multigraph(events: list) -> bool:
     if len(events[0]) == 3:
         is_multigraph = 1 != max(Counter((tuple(e[:2]) for e in events)).values())
     # (u, v, t, e), where e is an integer in (-1, 1)
-    elif len(events[0]) == 4 and type(events[0][-1]) == int:
+    elif len(events[0]) == 4 and _is_int(events[0][-1]):
         t_max = 1 + max(events, key=lambda x: x[2])[2]
         temporal_edges = {}
         for u, v, t, e in events:
@@ -59,26 +59,29 @@ def is_events_multigraph(events: list) -> bool:
         is_multigraph = any(
             len(ranges) > 1 or len(ranges[0]) > 1 for ranges in temporal_edges.values())
     # (u, v, t, e), where e is a (non-negative) float defining the duration of the interaction
-    elif len(events[0]) == 4 and type(events[0][-1]) == float:
+    elif len(events[0]) == 4 and _is_float(events[0][-1]):
         is_multigraph = any(
             e[-1] > 0 for e in events) or 1 != max(Counter((e[:2] for e in events)).values())
     return is_multigraph
 
 
-def is_frozen(TG: Union[TemporalGraph, StaticGraph]) -> bool:
+def is_frozen_graph(obj: Any) -> bool:
     """ Returns ``True`` if graph is frozen.
 
     A frozen graph is immutable, meaning that nodes and edges cannot be added or removed.
     Calling ``copy`` on a frozen graph returns a (mutable) deep copy of the graph object.
 
-    :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
-        object.
+    :param obj: Object to check.
     """
-    if not is_temporal_graph(TG) and not is_static_graph(TG):
-        raise TypeError("Argument `graph` must be a temporal graph or a static graph.")
-    if is_static_graph(TG):
-        return nx.is_frozen(TG)
-    return all([nx.is_frozen(G) for G in TG])
+    if is_static_graph(obj):
+        return nx.is_frozen(obj)
+    if is_temporal_graph(obj):
+        return all([nx.is_frozen(g) for g in obj])
+    return False
+
+def is_frozen(obj: Any) -> bool:
+    return is_frozen_graph(obj)
+is_frozen.__doc__ = is_frozen_graph.__doc__ + "\n:meta private:"
 
 
 def is_static_graph(obj: Any) -> bool:
@@ -113,22 +116,23 @@ def is_temporal_graph(obj: Any) -> bool:
 
     :param obj: Object to check.
     """
-    from . import TemporalGraph
+    from ..classes import TemporalGraph
     return isinstance(obj, TemporalGraph)
 
 
-def is_unrolled_graph(UTG: StaticGraph) -> bool:
+def is_unrolled_graph(obj: Any) -> bool:
     """ Returns ``True`` if graph is an unrolled graph.
 
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of
     the same node at different time steps (e.g., ``'a_0'`` and ``'a_1'``).
 
-    :param object UTG: Static graph object.
+    :param obj: Object to check.
     """
-    if not is_static_graph(UTG):
+    if not is_static_graph(obj):
         return False
 
+    UTG = obj
     for node in UTG.nodes():
         if "_" not in str(node):
             return False
@@ -137,3 +141,39 @@ def is_unrolled_graph(UTG: StaticGraph) -> bool:
             return False
 
     return True
+
+
+def _is_int(obj: Any) -> bool:
+    """ Returns ``True`` if object is an integer, including NumPy integers, but not a boolean.
+    """
+    return isinstance(obj, Integral) and not isinstance(obj, bool)
+
+
+def _is_float(obj: Any) -> bool:
+    """ Returns ``True`` if object is a non-integer real number, including NumPy floats.
+    """
+    return isinstance(obj, Real) and not isinstance(obj, Integral)
+
+
+def _is_number(obj: Any) -> bool:
+    """ Returns ``True`` if object is an integer or a float, but not a boolean.
+    """
+    return isinstance(obj, Real) and not isinstance(obj, bool)
+
+
+def _is_iterable(obj: Any) -> bool:
+    """ Returns ``True`` if object is iterable, but not a string or a 0-d array.
+    """
+    return isinstance(obj, Iterable) and not isinstance(obj, str) and getattr(obj, "ndim", 1) != 0
+
+
+def _is_ordered_iterable(obj: Any) -> bool:
+    """ Returns ``True`` if object is iterable in a given order, i.e., not a mapping or set.
+    """
+    return _is_iterable(obj) and not isinstance(obj, (Mapping, Set))
+
+
+def _is_sequence(obj: Any) -> bool:
+    """ Returns ``True`` if object is a sequence, but not a string.
+    """
+    return isinstance(obj, Sequence) and not isinstance(obj, str)

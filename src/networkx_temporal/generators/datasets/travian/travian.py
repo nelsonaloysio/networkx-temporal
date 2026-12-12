@@ -143,8 +143,9 @@ def travian_graph(
                 )
         nodes_in_alliance = set(
             n for n, alliance_size in node_alliance_max.items() if alliance_size > 1)
-        TG.graphs = {
-            t: G.subgraph(nodes_in_alliance).copy() for t, G in TG.items()}
+        index = TG.index
+        TG.graphs = [G.subgraph(nodes_in_alliance).copy() for G in TG.graphs]
+        TG.index = index
         list(G.remove_nodes_from(list(nx.isolates(G))) for G in TG.graphs)
 
     TG.name = name

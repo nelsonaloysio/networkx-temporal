@@ -2,8 +2,8 @@ from typing import List, Optional, Union
 
 import networkx as nx
 
-from ...classes.types import is_static_graph
 from ...typing import StaticGraph, TemporalGraph
+from ...utils import is_static_graph, _is_sequence
 
 
 def brokering_centrality(
@@ -77,7 +77,7 @@ def brokering_centrality(
                 or 0
                 for node in G.nodes()
             }
-        elif type(coef) == list:
+        elif _is_sequence(coef):
             coef = coef[t]
         # Brokering centrality.
         centrality = {

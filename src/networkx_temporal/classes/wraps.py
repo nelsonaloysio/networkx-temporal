@@ -1,6 +1,6 @@
-from ..typing import TemporalGraph
 from collections.abc import Iterable
 from functools import wraps
+from inspect import signature
 from typing import Any, Callable, List, Optional, Union
 
 import networkx as nx
@@ -19,7 +19,7 @@ def wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
     :param name: Method name to decorate.
     """
     @wraps(getattr(G, name))
-    def _wrapper(*args, **kwargs):
+    def wrapped(*args, **kwargs):
         returns = list(G.__getattribute__(name)(*args, **kwargs) for G in TG)
         if all(r is None for r in returns):
             return None
@@ -28,7 +28,12 @@ def wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
         if all(r is False for r in returns):
             return False
         return returns
-    return _wrapper
+    # Preserve method's surface signature or fall back to *args, **kwargs.
+    try:
+        wrapped.__signature__ = signature(getattr(G, name), follow_wrapped=False)
+    except (TypeError, ValueError):
+        pass
+    return wrapped
 
 
 @wraps(nx.all_neighbors)
@@ -52,9 +57,7 @@ neighbors.__doc__ += "\n:meta private:"
 @wraps(nx.Graph.copy)
 def copy(self: TemporalGraph, as_view: bool = False) -> TemporalGraph:
     TG = self.__class__(t=0)
-    TG.add_snapshots_from([G.copy(as_view=as_view) for G in self])
-    TG.name = self.name
-    TG.index = self.index
+    # TG.graphs = [G.copy(as_view=as_view) for G in self]
     return TG
 copy.__doc__ += "\n:meta private:"
 
@@ -81,7 +84,9 @@ out_degree.__doc__ += "\n:meta private:"
 
 @wraps(nx.Graph.remove_edges_from)
 def remove_edges_from(self: TemporalGraph, edges: Union[list, List[list]]) -> None:
-    if type(edges) != list or len(edges) != len(self):
+    if not isinstance(edges, list):
+        raise TypeError(f"Argument `edges` must be a list, received: {type(edges)}.")
+    if len(edges) != len(self):
         raise ValueError(
             "Argument `edges` must be a list of edges or a list of lists of edges "
             "with the same length as the temporal graph."
@@ -93,7 +98,9 @@ remove_edges_from.__doc__ += "\n:meta private:"
 
 @wraps(nx.Graph.remove_nodes_from)
 def remove_nodes_from(self: TemporalGraph, nodes: Union[list, List[list]]) -> None:
-    if type(nodes) != list or len(nodes) != len(self):
+    if not isinstance(nodes, list):
+        raise TypeError(f"Argument `nodes` must be a list, received: {type(nodes)}.")
+    if len(nodes) != len(self):
         raise ValueError(
             "Argument `nodes` must be a list of nodes or a list of lists of nodes "
             "with the same length as the temporal graph."
@@ -105,26 +112,22 @@ remove_nodes_from.__doc__ += "\n:meta private:"
 
 @wraps(nx.Graph.to_directed)
 def to_directed(self: TemporalGraph, as_view: Optional[bool] = True) -> TemporalGraph:
-    if as_view is not None and type(as_view) != bool:
+    if as_view is not None and not isinstance(as_view, bool):
         raise TypeError("Argument `as_view` must be either True or False.")
     from . import TemporalDiGraph, TemporalMultiDiGraph
-    TG = TemporalMultiDiGraph(t=0) if self.is_multigraph() else TemporalDiGraph(t=0)
-    TG.add_snapshots_from([G.to_directed(as_view=as_view) for G in self])
-    TG.name = self.name
-    TG.index = self.index
+    TG = self.copy()
+    TG.graphs = [G.to_directed(as_view=as_view) for G in self]
     return TG
 to_directed.__doc__ += "\n:meta private:"
 
 
 @wraps(nx.DiGraph.to_undirected)
 def to_undirected(self: TemporalGraph, as_view: Optional[bool] = True) -> TemporalGraph:
-    if as_view is not None and type(as_view) != bool:
+    if as_view is not None and not isinstance(as_view, bool):
         raise TypeError("Argument `as_view` must be either True or False.")
     from . import TemporalGraph, TemporalMultiGraph
-    TG = TemporalMultiGraph(t=0) if self.is_multigraph() else TemporalGraph(t=0)
-    TG.add_snapshots_from([G.to_undirected(as_view=as_view) for G in self])
-    TG.name = self.name
-    TG.index = self.index
+    TG = self.copy()
+    TG.graphs = [G.to_undirected(as_view=as_view) for G in self]
     return TG
 to_undirected.__doc__ += "\n:meta private:"
 

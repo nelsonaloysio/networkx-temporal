@@ -1,7 +1,9 @@
 import os.path as osp
+import re
 import zipfile
 from io import BufferedReader, BytesIO, StringIO, TextIOWrapper
 from typing import Callable, Optional, Union
+from urllib.parse import unquote
 
 import networkx as nx
 
@@ -20,7 +22,8 @@ def read_graph(
     If ``file`` is a compressed
     `ZipFile <https://docs.python.org/3/library/zipfile.html#zipfile.ZipFile>`__,
     it must contain one or more graphs named ``{name}_{t}.{ext}``,
-    where ``t`` is their snapshot index and ``ext`` is the extension format.
+    where ``t`` is their snapshot index and ``ext`` is the extension format,
+    or ``{name}_{t}_{label}.{ext}`` for snapshots with an index label.
     See: :func:`~networkx_temporal.readwrite.write_graph`.
 
     .. rubric:: Example
@@ -51,7 +54,7 @@ def read_graph(
 
         if frmt is None:
             raise ValueError("Missing extension format to read graph in file name or `format`.")
-        if type(frmt) != str and not callable(frmt):
+        if not isinstance(frmt, str) and not callable(frmt):
             raise TypeError(f"Argument `frmt` expects a string or callable, not {type(frmt)}.")
         if func is None:
             raise ValueError(f"Extension '{frmt}' is not among supported NetworkX formats: "
@@ -59,19 +62,19 @@ def read_graph(
 
         return func(file, **kwargs)
 
-    if type(file) == str and osp.isdir(file):
+    if isinstance(file, str) and osp.isdir(file):
         raise FileNotFoundError("Argument `file` must be a file path or object, not a directory.")
-    if type(file) == TextIOWrapper:
+    if isinstance(file, TextIOWrapper):
         raise TypeError(
             f"File must be opened in binary mode, "
             f"received {type(file)} but expected {BufferedWriter}."
         )
-    if type(file) == StringIO:
+    if isinstance(file, StringIO):
         raise TypeError(
             f"Buffer must be binary, "
             f"received {type(file)} but expected {BytesIO}."
         )
-    if type(file) == bytes:
+    if isinstance(file, bytes):
         file = BytesIO(file)
 
     if zipfile.is_zipfile(f"{file}.zip") and not zipfile.is_zipfile(file):
@@ -85,16 +88,25 @@ def read_graph(
                 with zf.open(zf.namelist()[0]) as f:
                     TG = from_static(read(f, format, **kwargs))
             else:
-                if not all(osp.splitext(z)[0].rsplit("_", 1)[-1].isdigit() for z in zf.namelist()):
+                # Files share their name up to the snapshot index, followed by its label, if any.
+                stems = [osp.splitext(z)[0] for z in zf.namelist()]
+                prefix = osp.commonprefix(stems)
+                prefix = prefix[:prefix.rfind("_") + 1]
+                parts = [re.fullmatch(r"(\d+)(?:_(.*))?", s[len(prefix):], re.S) for s in stems]
+
+                if not prefix or not all(parts):
                     raise ValueError(
                         "Snapshots in ZIP file must contain an index 't' in their filename, "
-                        "such as '{name}_{t}.{ext}'."
+                        "such as '{name}_{t}.{ext}' or '{name}_{t}_{label}.{ext}'."
                     )
 
+                order = sorted(range(len(stems)), key=lambda i: int(parts[i].group(1)))
                 TG = from_snapshots([
-                    read(zf.open(z), format, **kwargs)
-                    for z in sorted(zf.namelist(), key=lambda x: int(osp.splitext(x)[0].rsplit("_", 1)[-1]))
+                    read(zf.open(zf.namelist()[i]), format, **kwargs) for i in order
                 ])
+                labels = [parts[i].group(2) for i in order]
+                if any(label is not None for label in labels):
+                    TG.index = [None if label is None else unquote(label) for label in labels]
     else:
         TG = from_static(read(file, format, **kwargs))
 

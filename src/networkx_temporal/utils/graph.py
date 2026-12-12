@@ -5,8 +5,8 @@ import numpy as np
 import scipy.sparse as sp
 from networkx import NetworkXError
 
+from .types import is_static_graph, is_temporal_graph
 from ..algorithms.gpu import NX_GPU_AUTOCONFIG
-from ..classes.types import is_static_graph, is_temporal_graph
 from ..typing import Literal, StaticGraph, TemporalGraph
 
 FORMAT = Literal["csr", "csc", "dok", "lil"]
@@ -527,8 +527,10 @@ def temporal_edge_similarity(
         ``'jaccard'``, ``'intersect'``, ``'overlap'``, ``'dice'``, ``'geometric'``.
     :param na_diag: If ``True``, sets diagonal values to ``None``.
     """
-    data = {edge: i for i, edge in enumerate(TG.edges(copies=False))}
-    data = [[data[edge] for edge in edges] for edges in TG.edges()]
+    # Edges (u, v) and (v, u) are the same edge if undirected.
+    key = (lambda edge: edge) if TG.is_directed() else frozenset
+    data = {key(edge): i for i, edge in enumerate(TG.edges(copies=False))}
+    data = [[data[key(edge)] for edge in edges] for edges in TG.edges()]
     return _temporal_matrix(data, method=method, na_diag=na_diag)
 
 

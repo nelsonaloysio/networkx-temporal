@@ -1,11 +1,11 @@
+from collections.abc import Mapping
 from typing import Optional, Union
 
 import networkx as nx
 
-from ..classes.factory import temporal_graph
-from ..classes.functions import from_multigraph
-from ..classes.types import is_static_graph
+from ..classes import from_multigraph, temporal_graph
 from ..typing import Literal, StaticGraph, TemporalGraph
+from ..utils.types import is_static_graph, _is_int, _is_float, _is_number, _is_iterable
 
 DELTA = {"int": int, "float": float}
 
@@ -51,8 +51,8 @@ def from_events(
         raise ValueError("Events must be a non-empty list of 3 or 4-tuples.")
     if len(events[0]) not in (3, 4):
         raise ValueError(f"Each event must have 3 or 4 elements, received: {len(events[0])}.")
-    if len(events[0]) == 4 and type(events[0][-1]) not in (int, float):
-        raise ValueError("The fourth element of each event must be either an integer or a float.")
+    if len(events[0]) == 4 and not _is_number(events[0][-1]):
+        raise TypeError("The fourth element of each event must be either an integer or a float.")
     if as_view and node_attrs is not None:
         raise ValueError(
             "Argument `node_attrs` requires `as_view=False`: views share node attributes across "
@@ -67,7 +67,7 @@ def from_events(
         keys = [G.add_edge(u, v, time=t) for u, v, t in events]
 
     # (u, v, t, e), where e is an integer in (-1, 1)
-    elif len(events[0]) == 4 and type(events[0][-1]) == int:
+    elif len(events[0]) == 4 and _is_int(events[0][-1]):
         t_max = 1 + max(events, key=lambda x: x[2])[2]
         # Dictionary {(u, v) -> [range(t_start, t_end), ...]}
         temporal_edges = {}
@@ -85,7 +85,7 @@ def from_events(
         )
 
     # (u, v, t, e), where e is a (non-negative) float defining the duration of the interaction
-    elif len(events[0]) == 4 and type(events[0][-1]) == float:
+    elif len(events[0]) == 4 and _is_float(events[0][-1]):
         keys = []
         for u, v, t, delta in events:
             # Key of the first edge (at time t), where attributes for this event are set.
@@ -109,17 +109,18 @@ def from_events(
 
     if node_attrs is not None:
         attr_name = (
-            "node_attr" if type(next(iter(next(iter(node_attrs)).values()))) != dict else None
+            "node_attr"
+            if not isinstance(next(iter(next(iter(node_attrs)).values())), Mapping) else None
         )
         for event, node_attr in zip(events, node_attrs):
             t = event[2]
             nx.set_node_attributes(TG[t], node_attr, attr_name)
 
     if edge_attrs is not None:
-        edge_key = {}
         attr_name = (
-            "edge_attr" if type(next(iter(edge_attrs))) != dict else None
+            "edge_attr" if not isinstance(next(iter(edge_attrs)), Mapping) else None
         )
+        edge_key = {}
         for i, (event, edge_attr) in enumerate(zip(events, edge_attrs)):
             u, v, t = event[:3]
             if not TG.is_multigraph():
@@ -183,6 +184,15 @@ def to_events(
 
     if delta not in (None, int, float):
         raise TypeError(f"Argument `delta` must be either `int` or `float` if provided.")
+    for name, attrs in (("node_attrs", node_attrs), ("edge_attrs", edge_attrs)):
+        if attrs is not None and not (
+            isinstance(attrs, (str, bool))
+            or (_is_iterable(attrs) and not isinstance(attrs, Mapping))
+        ):
+            raise TypeError(f"Argument `{name}` must be a string, list of strings, or boolean.")
+    # False is the same as None: no attributes are returned.
+    node_attrs = None if node_attrs is False else node_attrs
+    edge_attrs = None if edge_attrs is False else edge_attrs
     # Filtered (frozen) multigraphs produce inconsistent results. [networkx/networkx#7724]
     if any(G.is_multigraph() and nx.is_frozen(G) for G in TG):
         raise ValueError(
@@ -224,8 +234,10 @@ def to_events(
     # Return node attribute(s) in a separate list if requested.
     if node_attrs is not None:
         node_attr_list = []
-        if type(node_attrs) == str:
+        if isinstance(node_attrs, str):
             k = node_attrs
+        elif _is_iterable(node_attrs):
+            node_attrs = list(node_attrs)
         for e in events:
             u, v, t = e[:3]
             node_attr_list.append({
@@ -236,14 +248,16 @@ def to_events(
                    TG[t].nodes[n]
                 for n in e[:2]
             })
-        if not edge_attrs:
+        if edge_attrs is None:
             return events, node_attr_list
 
     # Return edge attribute(s) in a separate list if requested.
     if edge_attrs is not None:
         edge_key, edge_attr_list = 0, []
-        if type(edge_attrs) == str:
+        if isinstance(edge_attrs, str):
             k = edge_attrs
+        elif _is_iterable(edge_attrs):
+            edge_attrs = list(edge_attrs)
         for i in range(len(events)):
             if edge_key > 0:
                 # Skip already processed parallel edges in multigraphs while decrementing edge key.
@@ -251,7 +265,7 @@ def to_events(
                 continue
             u, v, t = events[i][:3]
             data = TG[t].get_edge_data(u, v)
-            if TG.is_multigraph():
+            if TG[t].is_multigraph():
                 # Append all parallel edge attributes in the multigraph to list.
                 for edge_key, data in data.items():
                     edge_attr_list.append(
@@ -269,7 +283,10 @@ def to_events(
                     if isinstance(edge_attrs, list) else
                     data
                 )
-        if not node_attrs:
+        if node_attrs is None:
             return events, edge_attr_list
 
-    return (events, node_attr_list, edge_attr_list) if node_attrs and edge_attrs else events
+    return (
+        (events, node_attr_list, edge_attr_list)
+        if node_attrs is not None and edge_attrs is not None else events
+    )

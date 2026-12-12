@@ -1,6 +1,6 @@
 from typing import List, Optional, Union
 
-from ...classes.types import is_static_graph
+from ..types import is_static_graph
 from ...typing import Literal, StaticGraph, TemporalGraph
 
 FORMAT = Literal["csr", "csc"]  # "dok", "lil": NotImplementedError (cupy <= 8.6.0)

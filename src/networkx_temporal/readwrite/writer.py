@@ -7,8 +7,8 @@ from typing import Callable, Optional, Union
 import networkx as nx
 
 from .readwrite import _get_filepath, _get_filename, _get_format, _get_format_ext, _get_function
-from ..classes.types import is_static_graph, is_temporal_graph
 from ..typing import Literal, StaticGraph, TemporalGraph
+from ..utils import is_static_graph, is_temporal_graph
 
 DEFAULT_COMPRESSION = "ZIP_STORED"
 DEFAULT_FORMAT = "graphml"
@@ -35,7 +35,9 @@ def write_graph(
 
     A compressed `ZipFile <https://docs.python.org/3/library/zipfile.html#zipfile.ZipFile>`__
     is created in which each graph file refers to a snapshot. Graph files are saved as
-    ``{name}_{t}.{ext}``, where ``t`` is their snapshot index and ``ext`` is the extension format.
+    ``{name}_{t}.{ext}``, where ``t`` is their snapshot index and ``ext`` is the extension format,
+    or ``{name}_{t}_{label}.{ext}`` for snapshots with an index label, with characters ``'%'``,
+    ``'/'``, and ``'\\'`` escaped as in URLs. Labels of single snapshots are not saved.
 
     Note that a ``'.zip'`` extension is automatically added to the output file name if not present.
 
@@ -92,16 +94,16 @@ def write_graph(
     frmt = _get_format(path, format) or DEFAULT_FORMAT
     func = _get_function(frmt, "write")
 
-    if type(file) == str and osp.isdir(file):
+    if isinstance(file, str) and osp.isdir(file):
         raise TypeError("Argument `file` must be a file path or object, not a directory.")
-    if type(file) == TextIOWrapper:
+    if isinstance(file, TextIOWrapper):
         raise TypeError(f"File must be opened in binary mode, received {type(file)} "
                         f"but expected {BufferedWriter}.")
-    if type(file) == StringIO:
+    if isinstance(file, StringIO):
         raise TypeError(f"Buffer must be binary, received {type(file)} but expected {BytesIO}.")
     if frmt is None:
         raise RuntimeError("Format could not be determined from file name or `format` parameter.")
-    if type(frmt) != str and not callable(frmt):
+    if not isinstance(frmt, str) and not callable(frmt):
         raise TypeError(f"Argument `format` expects a string or callable, received: {type(frmt)}.")
     if compression is not None and compression.upper() not in COMPRESSION.__args__:
         raise ValueError(f"Argument `compression` must be among {COMPRESSION.__args__}.")
@@ -114,7 +116,7 @@ def write_graph(
 
     if makedirs and name is not None:
         os.makedirs(osp.dirname(file), exist_ok=True)
-    if type(file) == str and not file.lower().endswith(".zip"):
+    if isinstance(file, str) and not file.lower().endswith(".zip"):
         file += '.zip'
 
     compression = getattr(zipfile, (compression or DEFAULT_COMPRESSION).upper())
@@ -122,19 +124,27 @@ def write_graph(
     name = osp.basename((TG.name if is_temporal_graph(TG) else None) or name or "snapshot")
     ext = _get_format_ext(frmt)
 
+    # Index labels are added to file names, escaping characters not allowed in paths.
+    labels = [
+        label.replace("%", "%25").replace("/", "%2F").replace("\\", "%5C")
+        if isinstance(label, str) else None
+        for label in (TG.index if is_temporal_graph(TG) else [None])
+    ]
+
     with zipfile.ZipFile(file, "w",
                          compression=compression,
                          compresslevel=compresslevel,
                          allowZip64=allowZip64) as zf:
 
         for t, G in enumerate(TG):
-            filename = f"{name}{f'_{t}' if len(TG) > 1 else ''}{ext}"
+            label = f"_{labels[t]}" if labels[t] is not None else ""
+            filename = f"{name}{f'_{t}{label}' if len(TG) > 1 else ''}{ext}"
 
             with BytesIO() as buffer:
                 func(G, buffer, **kwargs)
                 zf.writestr(filename, buffer.getvalue())
 
-    if type(file) == BytesIO:
+    if isinstance(file, BytesIO):
         file.seek(0)
 
     return file.read() if nofile else None

@@ -1,4 +1,3 @@
-from numbers import Integral
 from typing import List, Optional, Tuple, Union
 from warnings import warn
 
@@ -11,6 +10,7 @@ from .poisson import sample_poisson_edges
 from ..generators import transition_node_memberships
 from ...classes.factory import empty_graph
 from ...typing import Literal, TemporalGraph, StaticGraph
+from ...utils import _is_int
 
 DISTRIBUTION = Literal["poisson", "bernoulli"]
 DISTRIBUTIONS = list(DISTRIBUTION.__args__)
@@ -191,8 +191,11 @@ def dynamic_stochastic_block_model(
 
     :note: Alias to :func:`~networkx_temporal.generators.dynamic_sbm`.
     """
-    if t is not None and (not isinstance(t, Integral) or isinstance(t, bool) or t < 1):
-        raise ValueError("Number of snapshots `t` must be a positive integer.")
+    if t is not None:
+        if not _is_int(t):
+            raise TypeError("Number of snapshots `t` must be a positive integer.")
+        if t < 1:
+            raise ValueError("Number of snapshots `t` must be a positive integer.")
     if create_using is not None and (directed is not None or multigraph is not None):
         raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
 

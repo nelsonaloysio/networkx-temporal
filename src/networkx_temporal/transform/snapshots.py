@@ -1,7 +1,8 @@
+from collections.abc import Mapping
 from typing import List, Optional, Union
 
-from ..classes.types import is_static_graph, is_temporal_graph
 from ..typing import TemporalGraph, StaticGraph
+from ..utils import is_static_graph, is_temporal_graph
 from ..utils.convert import convert
 from ..utils.convert.convert import FORMAT
 
@@ -19,7 +20,7 @@ def from_snapshots(graphs: Union[dict, List[StaticGraph]]) -> TemporalGraph:
 
     :param graphs: List or dictionary of NetworkX graphs.
     """
-    T = list(graphs.keys()) if type(graphs) == dict else range(len(graphs))
+    T = list(graphs.keys()) if isinstance(graphs, Mapping) else range(len(graphs))
 
     if not all(is_static_graph(graphs[t]) or is_temporal_graph(graphs[t]) for t in T):
         raise TypeError("All elements in data must be valid NetworkX graphs.")
@@ -40,7 +41,7 @@ def from_snapshots(graphs: Union[dict, List[StaticGraph]]) -> TemporalGraph:
         TG.add_snapshots_from(graphs[t])
         for t in T
     )
-    TG.index = list(T) if type(graphs) == dict else None
+    TG.index = list(T) if isinstance(graphs, Mapping) else None
     return TG
 
 

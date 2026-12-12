@@ -1,7 +1,11 @@
+from numbers import Integral, Real
 from typing import Optional, Union
 
-from ...classes.types import is_temporal_graph
+from ..types import is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
+
+# Casts values to the SNAP attribute type.
+_CAST = {"Int": int, "Flt": float, "Str": str}
 
 
 def to_snap(
@@ -30,13 +34,13 @@ def to_snap(
             for g in graph
         ]
 
-    if type(node_id) != str:
+    if not isinstance(node_id, str):
         raise TypeError(f"Node identifier must be a string, received: {type(node_id)}.")
-    if node_attrs is not None and type(node_attrs) not in (bool, list):
-        raise TypeError(f"`node_attrs` expects a boolean or list, received: {type(edge_attrs)}.")
-    if edge_attrs is not None and type(edge_attrs) not in (bool, list):
+    if node_attrs is not None and not isinstance(node_attrs, (bool, list)):
+        raise TypeError(f"`node_attrs` expects a boolean or list, received: {type(node_attrs)}.")
+    if edge_attrs is not None and not isinstance(edge_attrs, (bool, list)):
         raise TypeError(f"`edge_attrs` expects a boolean or list, received: {type(edge_attrs)}.")
-    if type(node_attrs) is list and node_id in node_attrs:
+    if isinstance(node_attrs, list) and node_id in node_attrs:
         raise ValueError(f"`node_id` ('{node_id}') cannot be included within `node_attrs`.")
 
     directed = graph.is_directed()
@@ -51,7 +55,7 @@ def to_snap(
         H = snap.TUNGraph.New()
 
     # Obtain node mapping and add nodes to graph.
-    nodes = {str(n): i for i, n in enumerate(graph.nodes(data=False))}
+    nodes = {n: i for i, n in enumerate(graph.nodes(data=False))}
     list(map(lambda n: H.AddNode(nodes[n]), graph.nodes(data=False)))
 
     # Add edges to graph (and reversed edges if necessary).
@@ -65,60 +69,44 @@ def to_snap(
     # Add node indices.
     if node_id:
         H.AddStrAttrN(node_id)
-        for n in nodes:
-            H.AddStrAttrDatN(nodes[n], n, node_id)
+        for n in graph.nodes():
+            H.AddStrAttrDatN(nodes[n], str(n), node_id)
 
-    # Add node attributes.
+    # Add node attributes, except for the one used as node identifier.
     if node_attrs:
-        added_node_attrs = set()
-        for n in graph.nodes(data=node_attrs):
-            for k, v in n[-1].items():
-                # Add node attribute to the graph.
-                if k not in added_node_attrs:
-                    if isinstance(v, int):
-                        H.AddIntAttrN(k)
-                    elif isinstance(v, float):
-                        H.AddFltAttrN(k)
-                    else:
-                        H.AddStrAttrN(k)
-                    added_node_attrs.add(k)
-                # Add attribute value to the node.
-                if isinstance(v, int):
-                    H.AddIntAttrDatN(nodes[n], v, k)
-                elif isinstance(v, float):
-                    H.AddFltAttrDatN(nodes[n], v, k)
-                else:
-                    H.AddStrAttrDatN(nodes[n], v, k)
+        data = [(nodes[n], d) for n, d in graph.nodes(data=True)]
+        types = _attr_types((d for _, d in data), node_attrs, exclude=node_id)
+        for k, t in types.items():
+            getattr(H, f"Add{t}AttrN")(k)
+        for i, d in data:
+            for k, v in d.items():
+                if k in types:
+                    getattr(H, f"Add{types[k]}AttrDatN")(i, _CAST[types[k]](v), k)
 
-    # Add edge attributes.
+    # Add edge attributes (and to reversed edges if undirected).
     if edge_attrs:
-        added_edge_attrs = set()
-        for i, e in enumerate(graph.edges(data=edge_attrs)):
-            for k, v in e[-1].items():
-                # Add edge attribute to the graph.
-                if k not in added_edge_attrs:
-                    if isinstance(v, int):
-                        H.AddIntAttrE(k)
-                    elif isinstance(v, float):
-                        H.AddFltAttrE(k)
-                    else:
-                        H.AddStrAttrE(k)
-                        added_edge_attrs.add(k)
-                # Add attribute value to the edge.
-                if isinstance(v, int):
-                    H.AddIntAttrDatE(i, v, k)
-                elif isinstance(v, float):
-                    H.AddFltAttrDatE(i, v, k)
-                else:
-                    H.AddStrAttrDatE(i, v, k)
-        # Add reversed edge attributes.
-        if not directed and (multigraph or node_attrs or edge_attrs):
-            for i, e in enumerate(graph.edges(data=edge_attrs)):
-                if isinstance(v, int):
-                    H.AddIntAttrDatE(i + graph.size(), v, k)
-                elif isinstance(v, float):
-                    H.AddFltAttrDatE(i + graph.size(), v, k)
-                else:
-                    H.AddStrAttrDatE(i + graph.size(), v, k)
+        data = [d for *_, d in graph.edges(data=True)]
+        types = _attr_types(data, edge_attrs)
+        for k, t in types.items():
+            getattr(H, f"Add{t}AttrE")(k)
+        for offset in ((0,) if directed else (0, graph.size())):
+            for i, d in enumerate(data):
+                for k, v in d.items():
+                    if k in types:
+                        getattr(H, f"Add{types[k]}AttrDatE")(i + offset, _CAST[types[k]](v), k)
 
     return H
+
+
+def _attr_types(data, attrs: Union[bool, list], exclude: Optional[str] = None) -> dict:
+    """ Returns SNAP attribute type of each attribute in ``data``, given all their values:
+    ``'Int'`` if all are integers, ``'Flt'`` if all are numbers, or ``'Str'`` otherwise.
+    """
+    types = {}
+    for d in data:
+        for k, v in d.items():
+            if k != exclude and (attrs is True or k in attrs):
+                t = "Int" if isinstance(v, Integral) else "Flt" if isinstance(v, Real) else "Str"
+                t_ = types.get(k, t)
+                types[k] = t if t == t_ else "Flt" if {t, t_} == {"Int", "Flt"} else "Str"
+    return types

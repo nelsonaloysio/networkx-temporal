@@ -2,8 +2,8 @@ from typing import Optional, Union
 
 import networkx as nx
 
-from ..classes.types import is_static_graph, is_temporal_graph
 from ..typing import StaticGraph, TemporalGraph
+from ..utils import is_static_graph, is_temporal_graph
 from ..utils.convert import convert
 from ..utils.convert.convert import FORMAT
 
@@ -69,7 +69,7 @@ def to_static(
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.
     """
-    if index is not None and type(index) != str:
+    if index is not None and not isinstance(index, str):
         raise TypeError("Argument `index` expects a string.")
 
     if is_static_graph(graph):

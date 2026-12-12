@@ -7,9 +7,8 @@ from .bethe_hessian import spectral_clustering_bethe_hessian
 from .laplacian import spectral_clustering_laplacian
 from .modularity import spectral_clustering_modularity
 from ...gpu import NX_GPU_AUTOCONFIG
-from ....classes import is_static_graph, is_temporal_graph
 from ....typing import Literal, StaticGraph, TemporalGraph
-from ....utils import to_supra_adjacency_matrix
+from ....utils import is_static_graph, is_temporal_graph, to_supra_adjacency_matrix
 
 OPERATOR = Literal["laplacian", "bethe_hessian", "modularity"]
 OPERATORS = list(OPERATOR.__args__)

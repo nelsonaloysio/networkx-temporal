@@ -6,9 +6,8 @@ import numpy as np
 import scipy.sparse as sp
 
 from ...gpu import NX_GPU_AUTOCONFIG
-from ....classes import is_static_graph, is_temporal_graph
 from ....typing import StaticGraph, TemporalGraph, Literal
-from ....utils.graph import to_supra_adjacency_matrix
+from ....utils import is_static_graph, is_temporal_graph, to_supra_adjacency_matrix
 
 _EPS = 1e-6
 _BUDGET = 1 << 22

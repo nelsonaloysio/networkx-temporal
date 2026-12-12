@@ -22,12 +22,6 @@ Classes and functions for temporal graph objects.
     compose_all
     edge_subgraph
     from_multigraph
-    is_events_graph
-    is_events_multigraph
-    is_frozen
-    is_static_graph
-    is_temporal_graph
-    is_unrolled_graph
     isolates
     neighbors
     relabel_nodes
@@ -75,14 +69,6 @@ from .functions import (
 from .graph import TemporalGraph
 from .multidigraph import TemporalMultiDiGraph
 from .multigraph import TemporalMultiGraph
-from .types import (
-    is_events_graph,
-    is_events_multigraph,
-    is_frozen,
-    is_static_graph,
-    is_temporal_graph,
-    is_unrolled_graph,
-)
 
 __all__ = (
     "TemporalGraph",
@@ -98,12 +84,6 @@ __all__ = (
     "create_empty_copy",
     "edge_subgraph",
     "from_multigraph",
-    "is_events_graph",
-    "is_events_multigraph",
-    "is_frozen",
-    "is_static_graph",
-    "is_temporal_graph",
-    "is_unrolled_graph",
     "isolates",
     "neighbors",
     "relabel_nodes",

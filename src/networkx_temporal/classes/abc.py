@@ -1,4 +1,6 @@
+import inspect
 from abc import ABCMeta, abstractmethod
+from collections.abc import ItemsView, KeysView, Mapping, ValuesView
 from functools import wraps
 from typing import Any, List, Optional, Union
 from warnings import warn
@@ -12,7 +14,8 @@ from .functions import (
     to_multigraph,
     subgraph,
 )
-from .slice import slice
+from .slice import slice as _slice
+from ..utils.types import is_static_graph
 from .wraps import (
     all_neighbors,
     copy,
@@ -39,6 +42,7 @@ from ..transform import (
 )
 from ..typing import StaticGraph, TemporalGraph
 from ..utils import convert
+from ..utils.types import _is_int, _is_sequence
 
 # NetworkX>=2.8.1 uses `cached_property` for Graph functions such as `nodes` and `edges`,
 # letting `TemporalABC.__init__` replace them on instances. Older versions use read-only
@@ -77,16 +81,16 @@ class TemporalABC(metaclass=ABCMeta):
     degree = degree
     in_degree = in_degree
     out_degree = out_degree
-    slice = slice
+    slice = _slice
     temporal_degree = temporal_degree
     temporal_in_degree = temporal_in_degree
     temporal_out_degree = temporal_out_degree
 
     @abstractmethod
-    def __init__(self, t: int, create_using: StaticGraph):
+    def __init__(self, t: Optional[int], create_using: StaticGraph):
         t = 0 if t is None else t  # Default to empty graph.
 
-        if type(t) != int:
+        if not _is_int(t):
             raise TypeError(f"Argument `t` must be an integer, received: {type(t)}.")
         if t < 0:
             raise ValueError(f"Argument `t` must be a non-negative integer, received: {t}.")
@@ -100,9 +104,9 @@ class TemporalABC(metaclass=ABCMeta):
         self.graphs = [create_using.__class__() for _ in range(t)]
 
         # Inherit methods from NetworkX graph.
-        for name in dir(create_using):
-            if not name.startswith("__") and name not in dir(TemporalABC):
+        for name in _inherit_methods(create_using):
                 try:
+                    # self.__dict__[name] = wrapper(self, create_using, name)
                     setattr(self, name, wrapper(self, create_using, name))
                 except AttributeError:  # networkx<2.8.1
                     warn("NetworkX version <2.8.1: inherited methods will be undocumented.")
@@ -110,21 +114,31 @@ class TemporalABC(metaclass=ABCMeta):
     def __getitem__(self, t: Any) -> StaticGraph:
         """ Returns snapshot from a given interval.
         """
+        # Positional slice of snapshots, keeping their index labels if set.
+        if isinstance(t, slice):
+            TG = self.__class__(t=0)
+            TG.graphs = self.graphs[t]
+            TG._graph = self.graph.copy()
+            if self.__dict__.get("_index") is not None:
+                TG.index = self._index[t]
+            return TG
+
+        if not _is_int(t) and not isinstance(t, str):
+            raise TypeError(
+                f"Argument `t` must be an integer, string, or slice, received: {type(t)}."
+            )
         if len(self.graphs) == 0:
             raise IndexError("Temporal graph is empty (t=0), cannot index snapshots.")
-        if type(t) == int and (t >= len(self) or t < -len(self)):
+        if _is_int(t) and (t >= len(self) or t < -len(self)):
             raise IndexError(f"Received index {t}, but temporal graph has {len(self)} snapshots.")
-        if type(t) == str and not self.index:
+        if isinstance(t, str) and self.__dict__.get("_index") is None:
             raise IndexError("Temporal graph `index` property is unset; cannot index by string.")
 
-        if type(t) == int:
+        if _is_int(t):
             return self.graphs[t]
-        if type(t) == str:
-            return self.graphs[self.index.index(t)]
-
-        TG = self.__class__(t=0)
-        TG.graphs = {t: G for t, G in self.items()}
-        return TG
+        if t not in self._index:
+            raise KeyError(t)  # As in a dictionary, for labels not in the index.
+        return self.graphs[self._index.index(t)]
 
     def __iter__(self) -> iter:
         """ Returns iterator over slices in the temporal graph.
@@ -142,10 +156,13 @@ class TemporalABC(metaclass=ABCMeta):
     def __setitem__(self, t: Any, G: StaticGraph) -> None:
         """ Sets snapshot for a given interval.
         """
-        if type(t) == int:
-            self.graphs[t] = G
-        elif type(t) == str:
-            self.graphs[self.index.index(t)] = G
+        if not _is_int(t) and not isinstance(t, str):
+            raise TypeError(f"Argument `t` must be an integer or string, received: {type(t)}.")
+        if not is_static_graph(G):
+            raise TypeError(f"Input must be a static NetworkX graph, received: {type(G)}.")
+        G = self._check_snapshot(G)  # Raises if directed or multigraph differ.
+        self[t]  # Raises as `TG[...]` if out of range or not in the index.
+        self.graphs[t if _is_int(t) else self.index.index(t)] = G
 
     def __str__(self) -> str:
         """ Returns string representation of the class.
@@ -195,62 +212,81 @@ class TemporalABC(metaclass=ABCMeta):
     def graphs(self, graphs: Union[StaticGraph, list, dict, tuple]):
         """ Setter for the ``graphs`` property of the temporal graph.
         """
-        if type(graphs) in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph):
+        if is_static_graph(graphs):
             graphs = [graphs]
 
-        index = list(graphs.keys()) if type(graphs) == dict else None
-        graphs = list(graphs.values() if type(graphs) == dict else graphs)
+        index = list(graphs.keys()) if isinstance(graphs, Mapping) else None
+        graphs = list(graphs.values() if isinstance(graphs, Mapping) else graphs)
 
         if not all(
-            type(G) in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph)
+            is_static_graph(G)
             for G in graphs
         ):
             raise TypeError(
                 f"Argument `graphs` expects static NetworkX graph objects as input."
             )
-        if any(G.is_directed() != self.is_directed() for G in graphs):
-            raise ValueError(
-                f"Received a{' directed' if G.is_directed() else 'n undirected'} graph, "
-                f"but temporal graph is {'' if self.is_directed() else 'un'}directed."
-            )
-        if any(G.is_multigraph() != self.is_multigraph() for G in graphs):
-            raise ValueError(
-                f"Received a {'multi' if G.is_multigraph() else ''}graph, "
-                f"but temporal graph is {'' if self.is_multigraph() else 'not '}a multigraph."
-            )
+        for G in graphs:
+            self._check_snapshot(G)  # Raises if directed or multigraph differ.
 
+        previous = self.__dict__.get("_graphs"), self.__dict__.get("_index")
         self._graphs = graphs
-        self._index = index
+        self.__dict__.pop("_index", None)
+        try:
+            self.index = index  # Validates dictionary keys as index labels.
+        except (TypeError, ValueError):
+            self._graphs, self._index = previous
+            raise
 
     @property
     def index(self) -> list:
         """ The ``index`` property of the temporal graph. Used to store intervals as strings on
         :func:`~networkx_temporal.classes.TemporalGraph.slice`.
 
-        :getter: Returns index of temporal graph snapshots.
-        :setter: Sets index of temporal graph snapshots.
+        :getter: Returns index of temporal graph snapshots: their labels, or their positions if
+            unlabeled.
+        :setter: Sets index of temporal graph snapshots. Labels must be unique strings, as
+            integers index positions; unlabeled snapshots are ``None`` or their position.
         """
-        return self.__dict__.get("_index", range(len(self)))
+        labels = self.__dict__.get("_index")
+        if labels is None:
+            return range(len(self))
+        # Snapshots without a label are referred to by their position.
+        return [t if label is None else label for t, label in enumerate(labels)]
 
     @index.setter
     def index(self, index: List[str]) -> None:
         """ Setter for the ``index`` property of the temporal graph.
         """
-        if index is None:
+        if index is None or (isinstance(index, range) and index == range(len(self))):
             self.__dict__.pop("_index", None)
             return
         if len(index) != len(self):
             raise ValueError(
                 f"Length of index ({len(index)}) differs from number of snapshots ({len(self)})."
             )
-        if not any(all(type(i) == dtype for i in index) for dtype in (str, int)):
-            raise TypeError("All elements in index must be strings or integers.")
-        if type(index[0]) == str and len(index) != len(set(index)):
+
+        # Labels are strings, as integers are reserved for positional indexing; snapshots without
+        # a label are `None` or their position, as returned by the getter.
+        labels = []
+        for t, i in enumerate(index):
+            if i is None or (_is_int(i) and i == t):
+                labels.append(None)
+            elif isinstance(i, str):
+                labels.append(i)
+            else:
+                raise TypeError(
+                    "Index labels must be strings, or `None` or their position if unlabeled."
+                )
+        strings = [label for label in labels if label is not None]
+        if len(strings) != len(set(strings)):
             raise ValueError("All elements in index must be unique.")
 
         # NOTE: Does not work if graphs are views, as setting one view will set all objects.
         # list(setattr(self[t], "name", index[t]) for t in range(len(self)))
-        self._index = index
+        if strings:
+            self._index = labels
+        else:
+            self.__dict__.pop("_index", None)
 
     @property
     def name(self) -> str:
@@ -268,7 +304,7 @@ class TemporalABC(metaclass=ABCMeta):
         if name is None:
             self.graph.pop("name", None)
             return
-        if type(name) != str:
+        if not isinstance(name, str):
             raise TypeError(f"Argument `name` must be a string, received: {type(name)}.")
         self.graph["name"] = name
 
@@ -334,17 +370,35 @@ class TemporalABC(metaclass=ABCMeta):
             return [G.nodes(*args, **kwargs) for G in self]
         return self.temporal_nodes(copies=copies, *args, **kwargs)
 
-    def add_snapshot(self, G: StaticGraph = None) -> StaticGraph:
+    def add_snapshot(self, G: Optional[StaticGraph] = None, name: Optional[str] = None
+                     ) -> StaticGraph:
         """ Adds a snapshot to the temporal graph.
 
         If ``G`` is ``None``, adds an empty graph with the same properties as the temporal graph.
         Returns the added snapshot (i.e., the parameter ``G`` if not ``None``, or an empty graph).
 
         :param G: NetworkX graph object to add as snapshot.
+        :param name: Label of the snapshot in the temporal graph ``index``. Optional. If unset,
+            the graph ``name`` is used if the ``index`` is set, as in
+            :func:`~networkx_temporal.classes.TemporalGraph.insert`. Other snapshots without
+            a label are referred to by their position.
         """
-        if G is None:
-            G = self.new_snapshot()
-        self.insert(len(self), G)
+        G = self.new_snapshot() if G is None else G
+        if name is None:
+            self.insert(len(self), G)
+            return G
+        if not isinstance(name, str):
+            raise TypeError(f"Argument `name` must be a string, received: {type(name)}.")
+
+        index = list(self.__dict__.get("_index") or [None] * len(self)) + [name]
+        self.graphs.append(self._check_snapshot(G))
+
+        try:
+            self.index = index
+        except (TypeError, ValueError):
+            self.graphs.pop()
+            raise
+
         return G
 
     def add_snapshots_from(self, graphs: List[StaticGraph]) -> None:
@@ -385,47 +439,43 @@ class TemporalABC(metaclass=ABCMeta):
         """
         return [G._node[node] if G.has_node(node) else None for G in self]
 
-    def index_edge(self, edge: tuple, interval: Optional[range] = None) -> list:
+    def index_edge(
+        self, edge: tuple, interval: Optional[Union[int, str, range, tuple]] = None
+    ) -> list:
         """ Returns index of all snapshots in which an edge is present.
 
         :param edge: Edge to look for.
-        :param interval: Range to consider. Optional. Defaults to all snapshots.
+        :param interval: Snapshots to consider: a position or index label, a ``range``, or a
+            tuple of ``range`` arguments, e.g., ``(stop,)`` or ``(start, stop)``, where
+            ``(t, t)`` returns snapshot ``t``. Optional. Defaults to all snapshots.
         """
-        if interval is not None and type(interval) not in (range, tuple, list):
-            raise TypeError("Argument `interval` must be a range of integers.")
+        return [i for i in self._interval(interval) if self[i].has_edge(*edge)]
 
-        if interval is None:
-            interval = range(len(self))
-        else:
-            interval = range(*interval) or range(interval[0], interval[1]+1)
-
-        return [i for i in (interval or range(len(self))) if self[i].has_edge(*edge)]
-
-    def index_node(self, node: Any, interval: Optional[range] = None) -> list:
+    def index_node(
+        self, node: Any, interval: Optional[Union[int, str, range, tuple]] = None
+    ) -> list:
         """ Returns index of all snapshots in which a node is present.
 
         :param node: Node to look for.
-        :param interval: Range to consider. Optional. Defaults to all snapshots.
+        :param interval: Snapshots to consider: a position or index label, a ``range``, or a
+            tuple of ``range`` arguments, e.g., ``(stop,)`` or ``(start, stop)``, where
+            ``(t, t)`` returns snapshot ``t``. Optional. Defaults to all snapshots.
         """
-        if interval is not None and type(interval) not in (range, tuple, list):
-            raise TypeError("Argument `interval` must be a range of integers.")
+        return [i for i in self._interval(interval) if self[i].has_node(node)]
 
-        if interval is None:
-            interval = range(len(self))
-        elif type(interval) in (tuple, list):
-            interval = range(*interval) or range(interval[0], interval[1]+1)
-
-        return [i for i in (interval or range(len(self))) if self[i].has_node(node)]
-
-    def index_snapshot(self, snapshot: StaticGraph, interval: Optional[range] = None) -> list:
+    def index_snapshot(
+        self, snapshot: StaticGraph, interval: Optional[Union[int, str, range, tuple]] = None
+    ) -> list:
         """ Returns index of all occurrences of a given snapshot.
 
         :param snapshot: Snapshot (NetworkX graph) to look for.
-        :param interval: Range to consider. Optional. Defaults to all snapshots.
+        :param interval: Snapshots to consider: a position or index label, a ``range``, or a
+            tuple of ``range`` arguments, e.g., ``(stop,)`` or ``(start, stop)``, where
+            ``(t, t)`` returns snapshot ``t``. Optional. Defaults to all snapshots.
         """
-        if type(snapshot) not in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph):
+        if not is_static_graph(snapshot):
             raise TypeError("Argument `snapshot` must be a valid NetworkX graph object.")
-        return [i for i in (interval or range(len(self))) if self[i] == snapshot]
+        return [i for i in self._interval(interval) if self[i] == snapshot]
 
     def is_directed(self) -> bool:
         """ Returns ``True`` if the temporal graph is directed.
@@ -474,7 +524,7 @@ class TemporalABC(metaclass=ABCMeta):
 
     def number_of_snapshots(self) -> int:
         """ Returns number of elements stored in
-        :func:`~networkx_temporal.classes.TemporalGraph.graphs`.
+        :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
 
         :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.__len__`.
         """
@@ -513,9 +563,9 @@ class TemporalABC(metaclass=ABCMeta):
 
         :param G: NetworkX graph object to remove.
         """
-        if type(G) not in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph):
+        if not is_static_graph(G):
             raise TypeError(f"Argument `G` must be a valid NetworkX graph, received: {type(G)}.")
-        self.graphs.remove(G)
+        self.pop(self.graphs.index(G))
 
     def size(self, weight: Optional[bool] = None, copies: Optional[bool] = None
              ) -> Union[int, List[int]]:
@@ -535,7 +585,7 @@ class TemporalABC(metaclass=ABCMeta):
         if copies is False:
             if weight is not None and weight is not False:
                 raise ValueError("Argument `weight` is not compatible with `copies=False`.")
-            return len(set(self.temporal_edges()))
+            return len(self.temporal_edges(copies=False))
         raise TypeError(f"Argument `copies` must be of type bool, received: {type(copies)}.")
 
     def snapshots(self) -> list:
@@ -557,9 +607,16 @@ class TemporalABC(metaclass=ABCMeta):
         if len(self) == 0:
             return []
         if copies is False:
-            if kwargs.get("data", None):
-                return {k: v for G in self for k, v in G.edges(*args, **kwargs)}
-            return {e for G in self for e in G.edges(*args, **kwargs)}
+            # Unique edges, where (u, v) and (v, u) are the same edge if undirected.
+            data = bool(kwargs.get("data", None))
+            directed = self.is_directed()
+            edges, first = {}, {}
+            for G in self:
+                for e in G.edges(*args, **kwargs):
+                    edge = e[:-1] if data else e
+                    key = edge if directed else (frozenset(edge[:2]), *edge[2:])
+                    edges[first.setdefault(key, edge)] = e[-1] if data else None
+            return edges if data else set(edges)
         return list(e for G in self for e in G.edges(*args, **kwargs))
 
     def temporal_nodes(self, copies: Optional[bool] = None, *args, **kwargs) -> Union[list, dict]:
@@ -660,63 +717,62 @@ class TemporalABC(metaclass=ABCMeta):
     def insert(self, index: int, G: Optional[StaticGraph] = None) -> None:
         """ Inserts a new snapshot to the temporal graph at a given index.
 
+        If the temporal graph ``index`` is set, the snapshot is labeled by its graph ``name``,
+        which must be a string not yet in the ``index``, or is unlabeled if its name is empty.
+
         :param index: Insert graph object before index.
         :param G: NetworkX graph object to insert. Optional.
         """
-        directed = self.is_directed()
-        multigraph = self.is_multigraph()
-
-        if G is None:
-            G = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")()
-
-        if type(index) != int:
+        if not _is_int(index):
             raise TypeError(f"Index must be an integer, received: {type(index)}.")
-        if type(G) not in (nx.Graph, nx.DiGraph, nx.MultiGraph, nx.MultiDiGraph):
-            raise TypeError((f"Input must be a static NetworkX graph, received: {type(G)}."))
+        G = self._check_snapshot(G)
 
-        if G.is_directed() != directed:
-            raise ValueError(
-                f"Received a{' directed' if G.is_directed() else 'n undirected'} graph, "
-                f"but temporal graph is {'' if directed else 'un'}directed."
-            )
-        if G.is_multigraph() != multigraph:
-            raise ValueError(
-                f"Received a {'multi' if G.is_multigraph() else ''}graph, "
-                f"but temporal graph is {'' if multigraph else 'not '}a multigraph."
-            )
+        labels = self.__dict__.get("_index")
+        if labels is not None:
+            if not isinstance(G.name, str):
+                raise TypeError("Snapshot `name` must be a string if index is set.")
+            if G.name and G.name in labels:
+                raise ValueError(f"Snapshot name '{G.name}' is already in the index.")
+            labels.insert(index, G.name or None)  # Unlabeled if the name is empty.
+
         self.graphs.insert(index, G)
 
     # -- Dictionary-like methods -- #
 
-    def items(self) -> tuple:
-        """ Returns list of snapshot name and graph pairs.
+    def items(self) -> ItemsView:
+        """ Returns a view of snapshot name and graph pairs.
 
         :note: Returns pairs of :func:`~networkx_temporal.classes.TemporalGraph.index` and
             :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
         """
-        return tuple(zip(self.keys(), self.values()))
+        return _SnapshotItems(_Snapshots(self))
 
-    def keys(self) -> tuple:
-        """ Returns a tuple of snapshot index.
+    def keys(self) -> KeysView:
+        """ Returns a view of snapshot index.
 
         :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.index`.
         """
-        return tuple(self.index) if self.index is not None else tuple(range(len(self)))
+        return KeysView(_Snapshots(self))
 
-    def pop(self, index: Optional[int] = -1) -> StaticGraph:
+    def pop(self, index: Optional[Union[int, str]] = -1) -> StaticGraph:
         """ Removes and returns graph snapshot at ``index`` (default: last snapshot).
 
-        :param index: Index of snapshot. Default: last snapshot.
+        :param index: Position or index label of snapshot. Default: last snapshot.
         """
-        self.__getitem__(index)
+        self.__getitem__(index)  # Raises as `TG[...]` if out of range or not in the index.
+        index = index if _is_int(index) else self.index.index(index)
+        if self.__dict__.get("_index") is not None:
+            self._index.pop(index)
+            if all(label is None for label in self._index):
+                self.__dict__.pop("_index")  # Unset if no labels are left.
         return self.graphs.pop(index)
 
-    def values(self) -> tuple:
-        """ Returns a tuple of snapshot graphs.
+    def values(self) -> ValuesView:
+        """ Returns a view of snapshot graphs.
 
-        :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.graphs`.
+        :note: Alias to :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
         """
-        return tuple(self.graphs)
+        return _SnapshotValues(_Snapshots(self))
 
     # -- Wrappers for temporal methods -- #
 
@@ -734,3 +790,106 @@ class TemporalABC(metaclass=ABCMeta):
     def total_out_degree(self, *args, **kwargs) -> list:
         return self.temporal_out_degree(*args, **kwargs)
     total_out_degree.__doc__ += "\n:meta private:"
+
+    # -- Hidden methods and helpers --
+
+    def _check_snapshot(self, G: Optional[StaticGraph] = None) -> StaticGraph:
+        """ Returns ``G`` if it is valid as a snapshot, or a new empty snapshot if ``None``.
+        """
+        directed = self.is_directed()
+        multigraph = self.is_multigraph()
+
+        if G is None:
+            G = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")()
+
+        if not is_static_graph(G):
+            raise TypeError((f"Input must be a static NetworkX graph, received: {type(G)}."))
+
+        if G.is_directed() != directed:
+            raise ValueError(
+                f"Received a{' directed' if G.is_directed() else 'n undirected'} graph, "
+                f"but temporal graph is {'' if directed else 'un'}directed."
+            )
+        if G.is_multigraph() != multigraph:
+            raise ValueError(
+                f"Received a {'multi' if G.is_multigraph() else ''}graph, "
+                f"but temporal graph is {'' if multigraph else 'not '}a multigraph."
+            )
+        return G
+
+    def _interval(self, interval: Optional[Union[int, str, range, tuple]] = None) -> range:
+        """ Returns snapshot positions within ``interval``: a position or index label, a ``range``,
+        or a tuple of ``range`` arguments, where ``(t, t)`` returns snapshot ``t``.
+        """
+        positions = range(len(self))
+        if interval is None:
+            return positions
+        if _is_int(interval) or isinstance(interval, str):
+            self[interval]  # Raises as `TG[...]` if out of range or not in the index.
+            i = positions[interval] if _is_int(interval) else self.index.index(interval)
+            return range(i, i + 1)
+        if isinstance(interval, range):
+            return positions[interval.start:interval.stop:interval.step]
+        if not _is_sequence(interval) or not all(map(_is_int, interval)):
+            raise TypeError(
+                "Argument `interval` must be a position, label, range, or tuple of positions."
+            )
+        if not 1 <= len(interval) <= 3:
+            raise ValueError("Argument `interval` must have from one to three range arguments.")
+        # Pair of equal positions returns the snapshot at that position.
+        if len(interval) == 2 and interval[0] == interval[1]:
+            return positions[interval[0]:interval[0] + 1 or None]
+        return positions[slice(*interval)]
+
+
+class _Snapshots(Mapping):
+    """ Read-only mapping of index labels to snapshots.
+    """
+    def __init__(self, TG):
+        self._TG = TG
+
+    def __getitem__(self, label):
+        try:
+            return self._TG.graphs[self._TG.index.index(label)]
+        except ValueError:
+            raise KeyError(label) from None
+
+    def __iter__(self):
+        return iter(self._TG.index)
+
+    def __len__(self):
+        return len(self._TG)
+
+
+class _SnapshotValues(ValuesView):
+    """ View of snapshots, iterated in order instead of looked up by label.
+    """
+    def __iter__(self):
+        return iter(self._mapping._TG.graphs)
+
+    def __contains__(self, value):
+        return any(G is value or G == value for G in self)
+
+
+class _SnapshotItems(ItemsView):
+    """ View of (label, snapshot) pairs, iterated in order instead of looked up by label.
+    """
+    def __iter__(self):
+        return zip(self._mapping, self._mapping._TG.graphs)
+
+
+def _inherit_methods(G: StaticGraph) -> list[str]:
+    """ Returns names of ``G`` attributes that are bound methods.
+    """
+    methods = []
+    for name in dir(G):
+        # if name.startswith("_") or name in dir(TemporalABC) or not callable(getattr(G, name)):
+        if name.startswith("_") or not callable(getattr(G, name)) or name in dir(TemporalABC):
+            continue
+        try:
+            attr = inspect.getattr_static(G, name)  # no descriptor/property triggering
+        except AttributeError:
+            continue
+        if inspect.isroutine(attr) and not inspect.isbuiltin(attr):
+            methods.append(name)
+    return methods

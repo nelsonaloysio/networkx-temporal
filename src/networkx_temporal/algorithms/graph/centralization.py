@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import List, Optional, Union
 
 import networkx as nx
@@ -8,14 +9,14 @@ from networkx.classes.reportviews import (
     DiMultiDegreeView,
 )
 
-from ...classes.functions import from_multigraph
-from ...classes.types import is_static_graph
+from ...classes import from_multigraph
 from ...typing import TemporalGraph, StaticGraph, Literal
+from ...utils.types import is_static_graph, _is_number, _is_iterable, _is_ordered_iterable
 
 
 def centralization(
     centrality: Union[list, dict],
-    scalar: Union[int, float, list, dict] = None
+    scalar: Optional[Union[int, float, list, dict]] = None,
 ) -> Union[float, List[float]]:
     """ Returns the centralization of a graph.
 
@@ -87,27 +88,33 @@ def centralization(
     if isinstance(centrality, (DegreeView, DiDegreeView, MultiDegreeView, DiMultiDegreeView)):
         centrality = [d for n, d in centrality]
 
-    if type(centrality) not in (list, dict):
+    if not (isinstance(centrality, Mapping) or _is_ordered_iterable(centrality)):
         raise TypeError(
             f"Invalid `centrality` type ({type(centrality)}): expects a list or dictionary."
         )
-    if scalar is not None and type(scalar) not in (int, float, list, dict):
+    if scalar is not None and not (
+        _is_number(scalar) or isinstance(scalar, Mapping) or _is_ordered_iterable(scalar)
+    ):
         raise TypeError(
             f"Invalid `scalar` type ({type(scalar)}): expects an int, float, list or dictionary."
         )
 
-    if isinstance(centrality, dict):
-        centrality = list(centrality.values())
+    centrality = list(centrality.values() if isinstance(centrality, Mapping) else centrality)
 
     max_centrality = max(centrality)
     centralization = sum(max_centrality - c for c in centrality)
 
-    if scalar:
-        if isinstance(scalar, dict):
-            scalar = list(scalar.values())
-        if isinstance(scalar, list):
-            max_theoretical = max(scalar)
-            scalar = sum(max_theoretical - s for s in scalar)
+    # Reduce a sequence of values to the maximum theoretical sum of differences.
+    if _is_iterable(scalar):
+        scalar = list(scalar.values() if isinstance(scalar, Mapping) else scalar)
+        scalar = sum(max(scalar) - s for s in scalar) if scalar else 0
+
+    # Normalize by the maximum theoretical sum of differences, non-negative by definition.
+    if scalar is not None:
+        if scalar < 0:
+            raise ValueError("Argument `scalar` (maximum theoretical sum) must be non-negative.")
+        if scalar == 0:
+            raise ZeroDivisionError("Argument `scalar` (maximum theoretical sum) is zero.")
         centralization /= scalar
 
     return float(centralization)
@@ -291,7 +298,8 @@ def _degree_centralization(
             maximum -= len(list(nx.isolates(G)))
 
         scalar = sum(maximum - minimum for n in range(maximum))
-        c = centralization(centrality=centrality, scalar=scalar)
+        # Trivial graphs (no possible differences) have undefined centralization.
+        c = centralization(centrality=centrality, scalar=scalar) if scalar > 0 else float("nan")
         centralizations.append(c)
 
     return centralizations[0] if is_static_graph(TG) else centralizations

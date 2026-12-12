@@ -1,7 +1,7 @@
 from typing import Optional
 
-from ...classes import is_unrolled_graph
 from ...typing import StaticGraph
+from ...utils import is_unrolled_graph
 
 
 def unrolled_layout(
