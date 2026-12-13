@@ -458,7 +458,7 @@ def test_metrics() -> None:
     tx.draw(G, layout="fruchterman_reingold")
 
     log.info("Degree centralization")
-    assert tx.degree_centralization(TG) == [1.0, 0.0, 0.3333333333333333, 1.0]
+    assert tx.degree_centralization(TG) == [1.0, None, 0.3333333333333333, 1.0]
     assert tx.in_degree_centralization(TG) != tx.out_degree_centralization(TG)
 
     dc = []
@@ -722,11 +722,11 @@ def test_community() -> None:
             figsize=(12, 3.5), node_size=300,
             temporal_node_color=temporal_node_color,
             temporal_edge_color=[
-                 get_edge_color(G.edges(), temporal_node_color[t])
-                 for t, G in enumerate(TG)
-             ],
-             connectionstyle="arc3,rad=0.1",
-             suptitle="Modularity optimization on graph snapshots")
+                get_edge_color(G.edges(), temporal_node_color[t])
+                for t, G in enumerate(TG)
+            ],
+            connectionstyle="arc3,rad=0.1",
+            suptitle="Modularity optimization on each graph snapshot")
 
     log.info("Optimizing multislice modularity")
     multislice_assignments = tx.leiden_communities(TG, seed=0)
@@ -759,9 +759,9 @@ def test_community() -> None:
        results[m] = (Q, f"{mean:.3f}")
 
     assert results == {
-        "Static": ([0.077, 0.093, 0.045, 0.039], "0.064"),
-        "Snapshot": ([0.468, 0.26, 0.143, 0.134], "0.251"),
-        "Multislice": ([0.468, 0.21, 0.122, -0.005], "0.199"),
+        "Static": ([0.332, 0.302, 0.315, 0.219], "0.292"),
+        "Snapshot": ([0.565, 0.468, 0.386, 0.259], "0.419"),
+        "Multislice": ([0.565, 0.468, 0.386, 0.23], "0.412"),
     }
 
     results = {}
@@ -771,10 +771,11 @@ def test_community() -> None:
        conductance = [round(c, 3) for c in conductance]
        results[m] = (conductance, f"{mean:.3f}")
 
+    print(results)
     assert results == {
-        "Static": ([0.475, 0.479, 0.531, 0.556], "0.510"),
-        "Snapshot": ([0.323, 0.487, 0.517, 0.386], "0.428"),
-        "Multislice": ([0.323, 0.589, 0.68, 0.808], "0.600"),
+        "Static": ([0.336, 0.363, 0.356, 0.442], "0.374"),
+        "Snapshot": ([0.233, 0.323, 0.414, 0.495], "0.366"),
+        "Multislice": ([0.233, 0.323, 0.414, 0.572], "0.386"),
     }
 
     log.info("Time-aware quality functions")

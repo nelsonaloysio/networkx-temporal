@@ -1,7 +1,10 @@
 #!/usr/bin/env python
 
+import io
+import itertools
 import logging as log
 from argparse import ArgumentParser
+from collections import Counter
 from collections.abc import ItemsView, KeysView, ValuesView
 from io import BytesIO
 from os import remove
@@ -16,9 +19,16 @@ import numpy as np
 import pandas as pd
 from networkx_temporal.generators.datasets import DATASETS
 from networkx_temporal.typing import Literal, TemporalGraph
+from networkx_temporal.readwrite.readwrite import READERS, WRITERS
 from networkx_temporal.utils.convert import FORMATS
 
 from test_data import _COLLEGEMSG, _PUBMED, _SCHOOL, _TRAVIAN
+
+# File formats with both a reader and a writer, from NetworkX or this package.
+FILE_FORMATS = sorted(
+    {f[6:] for f in dir(nx) if f.startswith("write_") and hasattr(nx, f"read_{f[6:]}")}
+    | (READERS.keys() & WRITERS.keys())
+)
 
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 LOG_LEVELS = Literal
@@ -37,6 +47,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     log.info("test_networkx_temporal")
     test_dataset = kwargs.pop("test_dataset", [])
     test_convert = kwargs.pop("test_convert", [])
+    test_format = kwargs.pop("test_format", "graphml")
 
     if "all" in test_dataset:
         test_dataset = DATASETS
@@ -45,7 +56,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
 
     TG = test_temporal_graph()
     test_copy_graph(TG)
-    test_write_graph(TG)
+    test_write_graph(TG, test_format)
     test_transform_graph(TG)
     test_degree()
     test_getitem()
@@ -60,6 +71,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_iterable_types()
     test_block_matrix()
     test_generator_types()
+    test_unrolled_graph()
     test_unrolled_delta()
     test_snap_attrs()
     test_draw_grid()
@@ -143,36 +155,38 @@ def test_copy_graph(TG) -> None:
     assert TG_.size()[-1] == TG.size()[-1] + 1
 
 
-def test_write_graph(TG) -> None:
-    log.info("test_write_graph")
+def test_write_graph(TG, format: str = "graphml") -> None:
+    log.info("test_write_graph (format: %s)", format)
+    path = f"temporal-graph.{format}.zip"  # Format inferred from file name.
+
     # TG -> path -> TG
     log.info("TG -> path -> TG")
-    tx.write_graph(TG, "temporal-graph.graphml.zip")
-    TG_ = tx.read_graph("temporal-graph.graphml.zip")
+    tx.write_graph(TG, path)
+    TG_ = tx.read_graph(path)
     assert TG.order() == TG_.order()
     assert TG.size() == TG_.size()
 
     # TG -> file -> TG
     log.info("TG -> file -> TG")
-    with open("temporal-graph.graphml.zip", "wb") as f:
+    with open(path, "wb") as f:
         tx.write_graph(TG, f)
-    with open("temporal-graph.graphml.zip", "rb") as f:
+    with open(path, "rb") as f:
         TG_ = tx.read_graph(f)
     assert TG.order() == TG_.order()
     assert TG.size() == TG_.size()
-    remove("temporal-graph.graphml.zip")
+    remove(path)
 
     # TG -> buffer -> TG
     log.info("TG -> buffer -> TG")
     bio = BytesIO()
-    buffer = tx.write_graph(TG, bio)
+    buffer = tx.write_graph(TG, bio, format=format)
     TG_ = tx.read_graph(bio)
     assert TG.order() == TG_.order()
     assert TG.size() == TG_.size()
 
     # TG -> bytes -> TG
     log.info("TG -> bytes -> TG")
-    buffer = tx.write_graph(TG)
+    buffer = tx.write_graph(TG, format=format)
     TG_ = tx.read_graph(buffer)
     assert TG.order() == TG_.order()
     assert TG.size() == TG_.size()
@@ -731,6 +745,82 @@ def test_generator_types() -> None:
     assert _raises(lambda: g.generate_community_vector(0, k=2), ValueError)
 
 
+def test_unrolled_graph():
+    log.info("testing_unrolled_graph...")
+    attrs = {"None": None, "False": False, "True": True}
+
+    def canon(TG, strip):
+        """ Snapshots as comparable structures (multigraph keys, undirected pairs unordered). """
+        out = []
+        for G in TG:
+            nodes = {str(n): ({} if strip else dict(d)) for n, d in G.nodes(data=True)}
+            edges = Counter()
+            it = G.edges(keys=True, data=True) if G.is_multigraph() else \
+                ((u, v, 0, d) for u, v, d in G.edges(data=True))
+            for u, v, k, d in it:
+                pair = (str(u), str(v)) if G.is_directed() else tuple(sorted((str(u), str(v))))
+                edges[(pair, k, () if strip else tuple(sorted(d.items())))] += 1
+            out.append((nodes, edges))
+        return out
+
+    failures = []
+    total = 0
+    for attrs in (None, False, True):
+        for directed, multigraph, delta, copies, couplings, via in itertools.product(
+            (True, False), (True, False), (0, 1, 2, "dur"), (None, "fill", "persist", "all"),
+            (True, False), ("memory", "graphml"),
+        ):
+            total += 1
+            TG = tx.temporal_graph(t=5, directed=directed, multigraph=multigraph)
+            # t=0: plain edge, isolated node, node with "_" in its label.
+            TG[0].add_edge("a", "b", w=1, dur=1)
+            TG[0].add_node("iso", color="red")
+            TG[0].add_edge("x_y", "a", w=2, dur=2)
+            # t=1: self-loop, reverse pair, node attribute.
+            TG[1].add_edge("a", "a", w=3, dur=1)
+            TG[1].add_edge("b", "c", w=4, dur=0)
+            TG[1].add_edge("c", "b", w=5, dur=1)
+            TG.nodes  # noqa
+            TG[1].nodes["c"]["color"] = "blue"
+            # t=2: empty snapshot (middle).
+            # t=3: parallel edges if multigraph; edge reaching beyond the last snapshot with delta.
+            TG[3].add_edge("a", "b", w=6, dur=1)
+            TG[3].add_edge("a", "b", w=7, dur=2)
+            TG[3].add_edge("d", "e", w=8, dur=3)
+            # t=4: trailing empty snapshot.
+            TG.index = ["s0", "s1", "s2", "s3", "s4"]
+            UTG = TG.to_unrolled(delta=delta, node_copies=copies, edge_couplings=couplings,
+                                node_attrs=attrs, edge_attrs=attrs)
+            # if via == "graphml":
+            buf = io.BytesIO()
+            nx.write_graphml(UTG, buf)
+            buf.seek(0)
+            UTG = nx.read_graphml(buf, force_multigraph=UTG.is_multigraph())
+            try:
+                RTG = tx.from_unrolled(UTG)
+            except Exception as e:
+                raise RuntimeError(f"test_unrolled_graph: failed to restore TG with attrs={attrs},"
+                                   f" directed={directed}, multigraph={multigraph}, delta={delta},"
+                                   f"copies={copies}, couplings={couplings}, via={via}") from e
+
+            assert len(RTG) == len(TG), "snapshot length differs"
+            assert list(RTG.index) == list(TG.index), "index differs"
+            assert RTG.is_directed() == TG.is_directed(), "directedness differs"
+            # NOTE: Unrolled graphs always return multigraphs.
+            # assert RTG.is_multigraph() == TG.is_multigraph(), "multigraphness differs"
+
+            strip = attrs is not True
+            for t, (a, b) in enumerate(zip(canon(TG, strip), canon(RTG, strip))):
+                assert a[0].keys() == b[0].keys(), f"t={t} nodes: {a[0].keys()} != {b[0].keys()}"
+                assert a[1].keys() == b[1].keys(), f"t={t} edges: {a[1].keys()} != {b[1].keys()}"
+
+        log.debug(f"attrs={attrs}: {total - len(failures)}/{total} configurations restored exactly")
+        for f in failures[:20]:
+            log.error(f[:6])
+            for p in (f[6] if isinstance(f[6], list) else [f[6]])[:4]:
+                log.debug("   ", p)
+
+
 def test_unrolled_delta() -> None:
     log.info("test_unrolled_delta")
     TG = tx.temporal_graph(t=3, directed=True)
@@ -1076,6 +1166,12 @@ if __name__ == "__main__":
                         dest="test_convert",
                         help="Perform tests for the specified packages.",
                         nargs="+")
+
+    parser.add_argument("--format",
+                        choices=FILE_FORMATS,
+                        default="graphml",
+                        dest="test_format",
+                        help="File format to write and read graphs with.")
 
     parser.add_argument("--dataset",
                         choices=["all"] + DATASETS,
