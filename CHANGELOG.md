@@ -36,8 +36,12 @@
   IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
   default, with undirected self-loops of an expected value `lambda_ii/2` to account for `deg(n)+2`.
 - Generators now employ `numpy.random.default_rng` instead of a global seed number; outputs differ.
-- Graph-level `delta` attribute is now only read if `delta=None` when calling `from_unrolled`.
 - High-level `convert` function loads sequences of static graphs into a temporal graph by default.
+- Index of labels must be unique strings if set, made optional per snapshot; integer-based indices
+  refer to positional index; `write_graph` saves slices as `{name}_{t}_{label}.{ext}` if labeled.
+- Indexing a missing label raises `KeyError`; `TG[t] = G` validates `G` as a snapshot.
+- Methods `index_{node,edge,snapshot}` accept a position or index label as `interval`.
+- Methods `keys`, `values`, and `items` return dictionary views (were tuples).
 - Module `convert` functions accept either a static or temporal graph object as input (not lists).
 - Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
 - Type checks accept subclasses and NumPy numbers; wrong types raise `TypeError`, not `ValueError`.
@@ -51,6 +55,7 @@
 - Parameter `sparse` from `modularity` deprecated, always builds SciPy matrix if `spectral=True`.
 
 ### Fixed
+- Calling `__dict__` on a temporal graph instance: fixed signatures of inherited graph methods.
 - Function `degree_centrality` failing for static and single-node graphs.
 - Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
   directed graphs if `d_out` is set, and `directed` and `multigraph` defaults set to `None`.
@@ -65,7 +70,10 @@
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
+- Index out of sync after `insert`, `pop`, or `remove_snapshot`.
+- Methods `index_edge` and `index_snapshot` mishandling `range` and tuple intervals.
 - Reversed undirected edges counted twice by `temporal_size` and `temporal_edge_similarity`.
+- Slicing `TG[start:stop]` returning all snapshots, and type hinted as a static graph.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
   and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.
 
