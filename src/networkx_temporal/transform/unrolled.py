@@ -14,7 +14,7 @@ from ..utils.convert.convert import _FORMAT
 
 
 def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
-    """ Returns :class:`~networkx_temporal.classes.TemporaMultilGraph` from an unrolled graph.
+    """ Returns :class:`~networkx_temporal.classes.TemporaMultilGraph` from unrolled graph.
 
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of

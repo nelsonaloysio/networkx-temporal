@@ -22,8 +22,8 @@ def leiden_communities(
     backend: Optional[_BACKEND] = "networkx_temporal",
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
-    """ Leiden algorithm [1]_ for community detection.
-    By default optimizes
+    """ Leiden algorithm for community detection.
+    By default, optimizes
     :func:`~networkx_temporal.algorithms.modularity_multislice` if ``graph`` is a
     :class:`~networkx_temporal.classes.TemporalGraph` object, or
     :func:`~networkx_temporal.algorithms.modularity` if ``graph`` is a static NetworkX graph
@@ -37,11 +37,12 @@ def leiden_communities(
     - ``'networkx_temporal'``: Default backend (CPU/GPU). Calls
       :func:`~networkx_temporal.algorithms.leiden_communities_temporal`.
 
-    - ``'leidenalg'``: Sequential optimization with `leidenalg <https://leidenalg.readthedocs.io>`__
-      for static/temporal graphs (CPU only).
+    - ``'leidenalg'``: Sequential `leidenalg <https://leidenalg.readthedocs.io>`__ algorithm
+      [1]_ for static/temporal graphs (CPU only).
 
-    - ``'cugraph'``: Parallelized optimization with `cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__
-      for static graphs (NVIDIA GPUs only).
+    - ``'cugraph'``: Parallelized optimization with
+    `cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__
+    for static graphs (NVIDIA GPUs only).
 
     Results may differ between backends and runs due to parallelism and floating point precision.
     Note that backends accept different keyword arguments; see their documentation for details.
@@ -256,6 +257,6 @@ def _leiden_multislice_gpu(graph: Union[TemporalGraph, StaticGraph], **kwargs):
     """ Parallelized multislice Leiden algorithm on GPU.\n\n:meta private:
     """
     warn("The `leiden_multislice_gpu` function is deprecated in favor of  `leiden_communities"
-         "(..., backend='cupy', device='gpu')` and will be removed in a future release.",
+         "(..., device='gpu')` and will be removed in a future release.",
          DeprecationWarning, stacklevel=2)
     return leiden_communities_temporal(graph, **{**kwargs, "device": "gpu"})

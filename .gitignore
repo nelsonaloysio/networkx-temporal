@@ -14,7 +14,8 @@ lib/
 lib64/
 *.manifest
 MANIFEST
-notebook/temporal-graph.graphml.zip
+notebook/*.png
+notebook/*.zip
 parts/
 pip-delete-this-directory.txt
 pip-log.txt

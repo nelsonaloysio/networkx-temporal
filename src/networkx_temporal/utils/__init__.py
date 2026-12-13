@@ -19,6 +19,17 @@ Utility functions for NetworkX static and temporal graphs.
     to_adjacency_matrix
     to_supra_adjacency_matrix
 
+.. rubric:: Summary - Helper functions
+
+.. autosummary::
+
+    is_events_graph
+    is_events_multigraph
+    is_frozen_graph
+    is_static_graph
+    is_temporal_graph
+    is_unrolled_graph
+
 .. rubric:: Summary - Node functions
 
 .. autosummary::
@@ -160,6 +171,12 @@ __all__ = (
     "temporal_split",
     "to_adjacency_matrix",
     "to_supra_adjacency_matrix",
+    "is_events_graph",
+    "is_events_multigraph",
+    "is_frozen_graph",
+    "is_static_graph",
+    "is_temporal_graph",
+    "is_unrolled_graph",
     "get_node_attributes",
     "get_unique_node_attributes",
     "map_attr_to_nodes",

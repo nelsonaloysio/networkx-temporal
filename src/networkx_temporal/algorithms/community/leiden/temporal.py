@@ -30,7 +30,7 @@ def leiden_communities_temporal(
     seed: Optional[int] = None,
     device: Literal["cpu", "gpu"] = _DEVICE,
 ) -> Union[List[int], List[List[int]]]:
-    """ Parallelized Leiden for temporal community detection.
+    """ Parallel Leiden for temporal community detection.
     Optimizes :func:`~networkx_temporal.algorithms.modularity_multislice`, or
     :func:`~networkx_temporal.algorithms.modularity` for static graphs.
     Assumes symmetric adjacencies with non-negative weights.

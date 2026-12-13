@@ -104,7 +104,7 @@ Let's :func:`~networkx_temporal.drawing.draw` the static graph:
    ...         labels=True, edge_labels="time",
    ...         suptitle="Temporal Graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_8_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_0.png
    :align: center
 
 |
@@ -140,7 +140,7 @@ in the temporal graph:
 
    >>> tx.draw(TG, figsize=(8, 2), layout="kamada_kawai", labels=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_13_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_1.png
    :align: center
 
 |
@@ -161,7 +161,7 @@ A new object can be created with a specific number of snapshots by setting the
    >>> TG = TG.slice(attr="time", bins=2)
    >>> tx.draw(TG, figsize=(4, 2), layout="kamada_kawai", labels=True, title=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_15_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_2.png
    :align: center
 
 |
@@ -183,7 +183,7 @@ argument, optionally considering temporal information available as their ``attr`
    >>> TG = TG.slice(3, attr="time", axis=1)
    >>> tx.draw(TG, figsize=(6, 2), layout="kamada_kawai", labels=True, title=False)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_19_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_3.png
    :align: center
 
 |
@@ -195,7 +195,7 @@ Or, to limit the maximum number of nodes allowed per snapshot, set ``axis=1`` an
    >>> TG = TG.slice(3, axis=1, level="node")
    >>> tx.draw(TG, figsize=(8, 2), layout="kamada_kawai", labels=True, title=False)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_21_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_4.png
    :align: center
 
 |
@@ -211,7 +211,7 @@ considers ``level="edge"`` attribute data:
    >>> TG = TG.slice(attr="time")
    >>> tx.draw(TG, figsize=(8, 2), layout="kamada_kawai", labels=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_23_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_5.png
    :align: center
 
 |
@@ -223,7 +223,7 @@ If ``level='node'`` is set, node-level attribute data is used to determine snaps
    >>> TG_node = TG.slice(attr="time", level="node")
    >>> tx.draw(TG_node, figsize=(8, 2), layout="kamada_kawai", labels=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_25_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_6.png
    :align: center
 
 |
@@ -242,7 +242,7 @@ For example:
    >>> TG = TG.slice(attr="time", bins=2, qcut=True)
    >>> tx.draw(TG, figsize=(4, 2), layout="kamada_kawai", labels=True, title=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_27_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_7.png
    :align: center
 
 |
@@ -269,7 +269,7 @@ nodes, or attributes, forcing each snapshot to have approximately the same numbe
    >>> TG = TG.slice(bins=2, rank_first=True)
    >>> tx.draw(TG, figsize=(4, 2), layout="kamada_kawai", labels=True, title=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_29_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_8.png
    :align: center
 
 |
@@ -313,7 +313,7 @@ are highlighted in green:
    ...         labels=True, suptitle="Original Temporal Graph")
 
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_31_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_9.png
    :align: center
 
 |
@@ -335,7 +335,7 @@ are highlighted in green:
    ...         temporal_node_color=temporal_node_color,
    ...         temporal_edge_color=temporal_edge_color)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_32_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-01-basics_10.png
    :align: center
 
 |
@@ -400,7 +400,7 @@ Utility functions
 Additional utility functions for temporal graphs are available in the
 :mod:`~networkx_temporal.utils` module.
 
-.. code:: python
+.. code-block:: python
 
    >>> TG = tx.temporal_graph(multigraph=False)
    >>>
@@ -423,13 +423,13 @@ Node and edge attributes
 
 Obtaining node and edge attributes across snapshots:
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.get_node_attributes(TG, "group")
 
    [{'a': 0, 'b': 1, 'c': 1}]
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.get_edge_attributes(TG, "time")
 
@@ -442,17 +442,17 @@ Partition node and edge sets
 Partition nodes and edges based on their attribute values per
 snapshot:
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.partition_nodes(TG, "group", default="unknown")
 
-   [{0: {'a'}, 1: {'b','c'}, 'unknown': {'d'}}]
+   [{0: {'a'}, 1: {'c', 'b'}, 'unknown': {'d'}}]
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.partition_nodes(TG, "group", index=False)
 
-   [[['a'], ['b', 'c']]]
+   [[['a'], ['c', 'b']]]
 
    >>> tx.partition_edges(TG, "time")
 
@@ -465,13 +465,13 @@ Mapping node and edge attributes
 Mapping edge-level ``time`` to nodes, or node-level ``group`` to
 edges:
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.map_edge_attr_to_nodes(TG, "time", unique=True)
 
    [{'a': [0, 1], 'b': [0], 'c': [0], 'd': [1]}]
 
-.. code:: python
+.. code-block:: python
 
    >>> tx.map_node_attr_to_edges(TG, "group", origin="source")
 
@@ -483,7 +483,7 @@ Similarity of node and edge sets
 
 Obtaining a Jaccard similarity matrix (intersection over union) of node sets over time:
 
-.. code:: python
+.. code-block:: python
 
    >>> snapshots = TG.slice(attr="time")
    >>> tx.temporal_node_similarity(snapshots, method="jaccard")

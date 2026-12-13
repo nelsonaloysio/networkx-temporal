@@ -31,6 +31,7 @@
    examples/convert
    examples/metrics
    examples/community
+   examples/draw
    examples/gpu
 
 .. toctree::

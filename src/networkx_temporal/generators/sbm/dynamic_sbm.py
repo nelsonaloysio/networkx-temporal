@@ -179,8 +179,7 @@ def dynamic_stochastic_block_model(
         ``transition_matrix`` is set. Default is ``False``.
     :param directed: Whether edges are directed. Defaults to ``False``, or to ``True`` if
         ``d_out`` is set.
-    :param multigraph: Allows parallel edges. Defaults to ``True`` for Poisson and ``False``
-        for Bernoulli, which never yields parallel edges.
+    :param multigraph: Allows parallel edges. Defaults to ``True``.
     :param isolates: Allows isolated nodes (without any connections). Default is ``True``.
         If ``False``, isolates are removed from each snapshot; remaining nodes keep their
         indices, matching positions in ``z`` and ``d``.
@@ -188,13 +187,12 @@ def dynamic_stochastic_block_model(
     :param object create_using: Static or :class:`~networkx_temporal.classes.TemporalGraph` to use
         as constructor. Optional. Does not allow setting ``directed`` and ``multigraph`` if passed.
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
-        ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
-        simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
+        ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields
+        simple graphs, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
     :param as_events: If ``True``, returns a
-        :class:`~networkx_temporal.classes.TemporalEvents` with edge-level events and node
-        attributes and index per snapshot,
-        ``{t: {'community': [c], '_index': [ids]}, '_name': [nodes]}``, with optional
-        ``isolates``. Default is ``False``.
+        :class:`~networkx_temporal.classes.TemporalEvents` instead of a temporal graph,
+        Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
+        If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.
 
     :note: Alias to :func:`~networkx_temporal.generators.dynamic_sbm`.

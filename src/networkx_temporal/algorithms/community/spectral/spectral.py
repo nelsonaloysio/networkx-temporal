@@ -45,8 +45,8 @@ def spectral_clustering(
 
     .. seealso::
 
-        The `Examples → GPU acceleration → Spectral clustering
-        <../examples/gpu.html#spectral-clustering>`__ page for examples.
+        The `Examples → Community detection → Spectral clustering
+        <../examples/community.html#spectral-clustering>`__ page for examples.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
