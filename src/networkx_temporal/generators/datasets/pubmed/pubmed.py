@@ -67,7 +67,7 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
 
     :note: Dataset and files available from `Zenodo <https://doi.org/10.5281/zenodo.13932075>`__.
     """
-    if features is not None and type(features) not in (bool, str):
+    if features is not None and not isinstance(features, (bool, str)):
         raise TypeError("Argument `features` must be a boolean or string.")
 
     with gzip.open(DATA_PATH / "pubmed-edges.csv.gz", "r") as f:
@@ -84,7 +84,7 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
                                "label")
 
     if features:
-        path = Path(features if type(features) == str else ".")
+        path = Path(features if isinstance(features, str) else ".")
         if osp.isdir(path):
             path = path / "pubmed-features.csv.zip"
 

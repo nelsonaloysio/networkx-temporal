@@ -1,6 +1,6 @@
 from typing import Optional, Union
 
-from ...classes.types import is_static_graph
+from ..types import is_static_graph
 from ...typing import StaticGraph, TemporalGraph
 
 
@@ -16,7 +16,7 @@ def to_dynetx(graph: Union[StaticGraph, TemporalGraph], attr: Optional[str] = No
     """
     import dynetx as dn
 
-    if attr is not None and type(attr) != str:
+    if attr is not None and not isinstance(attr, str):
         raise TypeError("Attribute name must be a string.")
 
     dnG = getattr(dn, f"Dyn{'Di' if graph.is_directed() else ''}Graph")(**kwargs)

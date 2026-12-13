@@ -20,7 +20,7 @@ def _get_filepath(
 ) -> Union[str, None]:
     """ Returns file path from file object or string, if available.
     """
-    return file if type(file) == str else file.name if hasattr(file, "name") else None
+    return file if isinstance(file, str) else file.name if hasattr(file, "name") else None
 
 
 def _get_filename(path: Optional[str]) -> Union[str, None]:
@@ -40,9 +40,9 @@ def _get_format(
     """
     if callable(frmt):
         return frmt
-    elif type(frmt) == str:
+    elif isinstance(frmt, str):
         return frmt.lower().lstrip(".")
-    elif type(path) == str:
+    elif isinstance(path, str):
         frmt = osp.splitext(path[:-4] if path.endswith(".zip") else path)[-1]
         frmt = frmt.lower().lstrip(".")
         return frmt
@@ -53,7 +53,7 @@ def _get_format_ext(frmt: Optional[str]) -> str:
     """ Returns file format extension, if available.
     """
     ext = ""
-    if type(frmt) == str:
+    if isinstance(frmt, str):
         ext = f".{frmt}"
     elif callable(frmt) and any(frmt.__name__.startswith(_) for _ in ("generate_", "write_")):
         ext = f".{frmt.__name__.split('_', 1)[-1]}"
@@ -68,7 +68,7 @@ def _get_function(
     """
     if callable(frmt):
         return frmt
-    if type(frmt) == str:
+    if isinstance(frmt, str):
         if prefix == "read" and frmt in READERS:
             return READERS[frmt]
         if prefix == "write" and frmt in WRITERS:

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from difflib import get_close_matches
 from inspect import signature
 from typing import Callable, List, Optional, Union
@@ -5,8 +6,8 @@ from typing import Callable, List, Optional, Union
 import networkx as nx
 
 from .layout import _layout_func
-from ..classes import is_static_graph, is_temporal_graph
 from ..typing import Figure, StaticGraph, TemporalGraph
+from ..utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
 
 NODE_OPTS = {
     "edgecolors": "black",
@@ -251,28 +252,29 @@ def draw_networkx(
             "`pip install 'networkx-temporal[draw]'`."
         ) from e
 
-    if pos is not None and layout is not None:
-        raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
+    if nodes is not None and not isinstance(nodes, bool):
+        raise TypeError("Argument `nodes` must be a boolean.")
+    if edges is not None and not isinstance(edges, bool):
+        raise TypeError("Argument `edges` must be a boolean.")
+    if labels is not None and not isinstance(labels, (str, Mapping, bool)):
+        raise TypeError("Argument `labels` must be a string, dictionary, or boolean.")
+    if edge_labels is not None and not isinstance(edge_labels, (str, Mapping, bool)):
+        raise TypeError("Argument `edge_labels` must be a string, dictionary, or boolean.")
+    for name, value in (("nrows", nrows), ("ncols", ncols)):
+        if value is not None and not _is_int(value):
+            raise TypeError(f"Argument `{name}` must be a positive integer.")
+        if value is not None and value < 1:
+            raise ValueError(f"Argument `{name}` must be a positive integer.")
+    if suptitle is not None and not isinstance(suptitle, (str, bool)):
+        raise TypeError("Argument `suptitle` must be a string or a boolean.")
+
     if pos is None:
         layout = _layout_func(layout or "random")
-    if nodes is not None and type(nodes) != bool:
-        raise TypeError("Argument `nodes` must be a boolean.")
-    if edges is not None and type(edges) != bool:
-        raise TypeError("Argument `edges` must be a boolean.")
-    if labels is not None and type(labels) not in (str, dict, bool):
-        raise TypeError("Argument `labels` must be a string, dictionary, or boolean.")
-    if edge_labels is not None and type(edge_labels) not in (str, dict, bool):
-        raise TypeError("Argument `edge_labels` must be a string, dictionary, or boolean.")
-    if pos is not None and type(pos) not in (list, dict):
-        raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
-    if nrows is not None and (type(nrows) != int or nrows < 1):
-        raise ValueError("Argument `nrows` must be a positive integer.")
-    if ncols is not None and (type(ncols) != int or ncols < 1):
-        raise ValueError("Argument `ncols` must be a positive integer.")
-    if figsize is not None and type(figsize) != tuple:
-        raise TypeError("Argument `figsize` must be a tuple.")
-    if suptitle is not None and type(suptitle) not in (str, bool):
-        raise TypeError("Argument `suptitle` must be a string or a boolean.")
+    else:
+        if layout is not None:
+            raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
+        if not (_is_sequence(pos) or isinstance(pos, Mapping)):
+            raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
 
     # Reject options not accepted by any downstream function, e.g., misspelled arguments.
     _check_opts(
@@ -305,7 +307,7 @@ def draw_networkx(
 
         # Get node positions, from dictionary or list, or compute them.
         if pos is not None:
-            pos_ = pos if type(pos) == dict else pos[t]
+            pos_ = pos if isinstance(pos, Mapping) else pos[t]
         else:
             opts_ = _get_opts(opts, layout_opts, t=t, sig=layout)
             pos_ = layout(G, **opts_)
@@ -438,10 +440,10 @@ def _get_node_labels(G, attr: Optional[Union[str, dict]] = None, key: str = "lab
     :param str attr: Dictionary or node attribute to use as label. Optional.
     :param key: Dictionary key name. Default is ``'labels'``.
     """
-    if type(attr) == str:
+    if isinstance(attr, str):
         return {key: {n: x for n, x in G.nodes(data=attr)}}
 
-    if type(attr) == dict:
+    if isinstance(attr, Mapping):
         return {key: attr}
 
     return {}
@@ -455,12 +457,12 @@ def _get_edge_labels(G, attr: Optional[Union[str, dict]] = None, key: str = "edg
     :param str attr: Dictionary or edge attribute to use as label. Optional.
     :param key: Dictionary key name. Default is ``'edge_labels'``.
     """
-    if type(attr) == str:
+    if isinstance(attr, str):
         if G.is_multigraph():
             return {key: {(u, v, k): x for u, v, k, x in G.edges(data=attr, keys=True)}}
         return {key: {(u, v): x for u, v, x in G.edges(data=attr)}}
 
-    if type(attr) == dict:
+    if isinstance(attr, Mapping):
         return {key: attr}
 
     return {}
@@ -566,9 +568,9 @@ def _get_axes(
     import matplotlib.pyplot as plt
 
     # Decide number of columns and rows if not provided.
-    if not nrows:
+    if nrows is None:
         nrows = T if ncols == 1 else 1
-    if not ncols:
+    if ncols is None:
         ncols = T if nrows == 1 else 1
 
     created = fig is None and ax is None
@@ -577,7 +579,7 @@ def _get_axes(
         fig, ax = plt.subplots(
             nrows=nrows, ncols=ncols, figsize=figsize, constrained_layout=constrained_layout
         )
-    if ax is None or type(ax) == int:
+    if ax is None or _is_int(ax):
         axes = fig.axes[ax or 0:]
     else:
         axes = [ax] if hasattr(ax, "figure") else [a for a in getattr(ax, "flat", ax)]
@@ -602,9 +604,10 @@ def _get_title(TG, title, t: int, index: Optional[list] = None):
     if title is None:
         return f"$t$ = {t}" if len(TG) > 1 else None
     if title is True:
-        return index[t] if index is not None else TG[t].name
-    if type(title) == str:
+        # Unlabeled snapshots are referred to by position (integer), so graph names are used.
+        return index[t] if index is not None and isinstance(index[t], str) else TG[t].name
+    if isinstance(title, str):
         return title
-    if type(title) == list:
+    if _is_sequence(title):
         return title[t]
     return title

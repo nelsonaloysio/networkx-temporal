@@ -22,9 +22,15 @@
 - Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
+- Function `centralization` raises `ZeroDivisionError` if `scalar` is zero.
+- Function `community_matrix_from_vector` takes a single vector (was `*vectors`).
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
+- Function `generate_degree_vector` accepts a size of zero (returns `[]`), checks `alpha > 1`.
+- Function `is_frozen{_graph}` no longer raises exception if input is not a static/temporal graph.
 - Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
 - Function `temporal_degree` returns `None` for nodes not in any snapshot (instead of `{}`).
+- Functions `degree`, `in_degree`, and `out_degree` return NetworkX degrees for static graphs.
+- Functions `is_{events,frozen,static,temporal,unrolled}...`: definitions moved to `utils` module.
 - Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
   with `d` only relative affinities in `B` matter (not scale); if `isolates=False`, original node
   IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
@@ -34,6 +40,7 @@
 - High-level `convert` function loads sequences of static graphs into a temporal graph by default.
 - Module `convert` functions accept either a static or temporal graph object as input (not lists).
 - Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
+- Type checks accept subclasses and NumPy numbers; wrong types raise `TypeError`, not `ValueError`.
 - Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
 - Set `as_view=False` as slicing default; iterates snapshot edges in O(E_t) instead of O(E).
 - Speed up slicing with `as_view=False`: snapshots are now built directly from their edge lists.
@@ -44,17 +51,20 @@
 - Parameter `sparse` from `modularity` deprecated, always builds SciPy matrix if `spectral=True`.
 
 ### Fixed
+- Function `degree_centrality` failing for static and single-node graphs.
 - Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
   directed graphs if `d_out` is set, and `directed` and `multigraph` defaults set to `None`.
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
+- Function `generate_community_matrix` dropping columns of trailing empty communities.
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
+- Reversed undirected edges counted twice by `temporal_size` and `temporal_edge_similarity`.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
   and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.
 

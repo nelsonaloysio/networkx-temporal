@@ -1,7 +1,7 @@
 from importlib import import_module
 from typing import Any, Sequence, Union
 
-from ...classes.functions import is_static_graph, is_temporal_graph
+from ..types import is_static_graph, is_temporal_graph
 from ...typing import Literal, StaticGraph, TemporalGraph
 
 FORMAT = Literal[

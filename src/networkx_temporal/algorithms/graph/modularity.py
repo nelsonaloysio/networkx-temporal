@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import List, Optional, Union
 from warnings import warn
 
@@ -5,10 +6,15 @@ import networkx as nx
 import numpy as np
 import scipy.sparse as sp
 
-from ...classes import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
-from ...utils import map_attr_to_nodes, partition_nodes
-from ...utils.convert import to_scipy
+from ...utils import (
+    map_attr_to_nodes,
+    is_static_graph,
+    is_temporal_graph,
+    partition_nodes,
+    to_scipy,
+    _is_number,
+)
 
 
 def modularity(
@@ -84,10 +90,10 @@ def modularity(
 
     if not is_static_graph(graph) and not is_temporal_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
-    if type(resolution) not in (int, float):
-        raise TypeError("Resolution expects a numeric value.")
-    if weight is not None and type(weight) != str:
-        raise TypeError("Weight expects a string.")
+    if not _is_number(resolution):
+        raise TypeError("Expected a numeric value as `resolution`.")
+    if weight is not None and not isinstance(weight, str):
+        raise TypeError("Expected a string as `weight`.")
     if sparse is not True:
         warn("Parameter `sparse` of `modularity` is deprecated and will be removed in a future "
              "release.", DeprecationWarning, stacklevel=2)
@@ -95,7 +101,7 @@ def modularity(
     if spectral:
         kwargs = {"resolution": resolution, "directed": graph.is_directed()}
         assignments = communities
-        if type(communities) in (str, dict):
+        if isinstance(communities, (str, Mapping)):
             # Map to (n,) array or (n, k) matrix, per snapshot if temporal.
             assignments = map_attr_to_nodes(graph, communities, index=False)
         # Edge weights are applied when building the matrices (one per snapshot if temporal).

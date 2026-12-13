@@ -3,7 +3,7 @@ from typing import List, Optional, Union
 import networkx as nx
 import numpy as np
 
-from ...classes.types import is_static_graph, is_temporal_graph
+from ..types import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
 
 try:

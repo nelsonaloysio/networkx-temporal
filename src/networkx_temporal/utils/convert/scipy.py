@@ -3,7 +3,7 @@ from typing import List, Optional, Union
 import networkx as nx
 import scipy.sparse as sp
 
-from ...classes.types import is_static_graph
+from ..types import is_static_graph
 from ...typing import Literal, StaticGraph, TemporalGraph
 
 try:

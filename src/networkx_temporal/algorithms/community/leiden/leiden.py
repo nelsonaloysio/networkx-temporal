@@ -5,13 +5,12 @@ from warnings import warn
 
 import numpy as np
 
-from ....classes import is_static_graph, is_temporal_graph
 from ....typing import TemporalGraph, StaticGraph
 
 from .temporal import leiden_communities_temporal
 from ...gpu import NX_GPU_AUTOCONFIG, NX_CUGRAPH_AUTOCONFIG
-from ....classes import is_temporal_graph
 from ....typing import TemporalGraph, StaticGraph, Literal
+from ....utils import is_static_graph, is_temporal_graph
 
 BACKEND = Literal["networkx_temporal", "leidenalg", "cugraph"]
 BACKENDS = list(BACKEND.__args__)
@@ -133,7 +132,7 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
         raise ValueError("leidenalg: requires setting `vertex_id_attr` for temporal graphs.")
 
     # Select function based on whether input is a single graph or a sequence of graphs.
-    fnc = la.find_partition_temporal if type(iG) == list else la.find_partition
+    fnc = la.find_partition_temporal if isinstance(iG, list) else la.find_partition
     # Optimizer function; defaults to ModularityVertexPartition if unset.
     opt = kwargs.pop("partition_type", la.ModularityVertexPartition)
 

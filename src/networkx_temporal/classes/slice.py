@@ -1,9 +1,11 @@
+from collections.abc import Mapping
 from typing import Any, Callable, Optional, Union
 from warnings import warn
 
 import pandas as pd
 
 from ..typing import Literal, TemporalGraph
+from ..utils import _is_int
 
 
 def slice(
@@ -132,11 +134,11 @@ def slice(
         raise ValueError("Either `attr` or `bins` must be set.")
     if axis not in (0, 1):
         raise ValueError("Argument `axis` must be either 0 (time bins) or 1 (node/edge bins).")
-    if type(bins) == int and bins < 1:
+    if _is_int(bins) and bins < 1:
         raise ValueError("Argument `bins` must be a positive integer if set.")
 
     # Automatically set `level` if `attr` is not a string.
-    if attr is not None and type(attr) != str:
+    if attr is not None and not isinstance(attr, str):
         order, size = self.temporal_order(), self.total_size()
         if not hasattr(attr, "__len__"):
             raise ValueError(
@@ -172,14 +174,14 @@ def slice(
             range(G.size() if level == "edge" else G.order()),
             index=G.nodes() if level == "node" else None
         )
-    elif type(attr) == dict:
+    elif isinstance(attr, Mapping):
         times = pd.Series(attr)
-    elif type(attr) == str:
+    elif isinstance(attr, str):
         times = pd.Series(
             [_[-1] for _ in getattr(G, f"{level}s")(data=attr)],
             index=G.nodes() if level == "node" else None
         )
-    elif type(attr) == pd.DataFrame:
+    elif isinstance(attr, pd.DataFrame):
         if attr.shape[1] != 1:
             raise ValueError(
                 f"Data frame for attribute must have a single column, received: {attr.shape[1]}."

@@ -6,6 +6,12 @@ Utility functions for NetworkX static and temporal graphs.
 .. autosummary::
 
     combine_snapshots
+    is_events_graph
+    is_events_multigraph
+    is_frozen_graph
+    is_static_graph
+    is_temporal_graph
+    is_unrolled_graph
     map_to_offsets
     propagate_snapshots
     temporal_edge_similarity
@@ -97,16 +103,61 @@ from .convert.snap import to_snap
 from .convert.stellargraph import to_stellargraph
 from .convert.teneto import to_teneto
 from .convert.torch_geometric import to_torch_geometric
-from .edges import *
-from .graph import *
-from .nodes import *
+from .edges import (
+    get_edge_attributes,
+    get_unique_edge_attributes,
+    map_attr_to_edges,
+    map_edge_attr_to_nodes,
+    map_partitions_to_edges,
+    partition_edges,
+)
+from .graph import (
+    combine_snapshots,
+    map_to_offsets,
+    propagate_snapshots,
+    to_adjacency_matrix,
+    to_supra_adjacency_matrix,
+    temporal_edge_similarity,
+    temporal_node_similarity,
+    temporal_split,
+)
+from .nodes import (
+    get_node_attributes,
+    get_unique_node_attributes,
+    map_attr_to_nodes,
+    map_node_attr_to_edges,
+    map_partitions_to_nodes,
+    partition_nodes,
+)
+from .types import (
+    is_events_graph,
+    is_events_multigraph,
+    is_frozen,
+    is_frozen_graph,
+    is_static_graph,
+    is_temporal_graph,
+    is_unrolled_graph,
+    _is_int,
+    _is_float,
+    _is_number,
+    _is_iterable,
+    _is_ordered_iterable,
+    _is_sequence,
+)
 
 __all__ = (
     "combine_snapshots",
+    "is_events_graph",
+    "is_events_multigraph",
+    "is_frozen_graph",
+    "is_static_graph",
+    "is_temporal_graph",
+    "is_unrolled_graph",
     "map_to_offsets",
     "propagate_snapshots",
     "temporal_edge_similarity",
     "temporal_node_similarity",
+    "temporal_split",
     "to_adjacency_matrix",
     "to_supra_adjacency_matrix",
     "get_node_attributes",

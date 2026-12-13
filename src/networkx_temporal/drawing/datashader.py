@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from inspect import signature
 from numbers import Integral, Real
 from typing import Callable, List, Optional, Union
@@ -10,8 +11,8 @@ from .layout import _layout_func
 from .networkx import (
     _check_opts, _get_axes, _get_edge_labels, _get_node_labels, _get_opts, _get_title
 )
-from ..classes import is_static_graph, is_temporal_graph
 from ..typing import Figure, StaticGraph, TemporalGraph
+from ..utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
 
 NODE_OPTS = {
     "node_color": "tab:red",
@@ -292,30 +293,31 @@ def draw_datashader(
             "`pip install 'networkx-temporal[draw]'`."
         ) from e
 
-    if pos is not None and layout is not None:
-        raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
-    if pos is None:
-        layout = _layout_func(layout or "random")
     if method not in ("connect", "bundle"):
         raise ValueError("Argument `method` must be either 'connect' or 'bundle'.")
-    if nodes is not None and type(nodes) != bool:
+    if nodes is not None and not isinstance(nodes, bool):
         raise TypeError("Argument `nodes` must be a boolean.")
-    if edges is not None and type(edges) != bool:
+    if edges is not None and not isinstance(edges, bool):
         raise TypeError("Argument `edges` must be a boolean.")
-    if labels is not None and type(labels) not in (str, dict, bool):
+    if labels is not None and not isinstance(labels, (str, Mapping, bool)):
         raise TypeError("Argument `labels` must be a string, dictionary, or boolean.")
-    if edge_labels is not None and type(edge_labels) not in (str, dict, bool):
+    if edge_labels is not None and not isinstance(edge_labels, (str, Mapping, bool)):
         raise TypeError("Argument `edge_labels` must be a string, dictionary, or boolean.")
-    if pos is not None and type(pos) not in (list, dict):
-        raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
-    if nrows is not None and (type(nrows) != int or nrows < 1):
-        raise ValueError("Argument `nrows` must be a positive integer.")
-    if ncols is not None and (type(ncols) != int or ncols < 1):
-        raise ValueError("Argument `ncols` must be a positive integer.")
-    if figsize is not None and type(figsize) != tuple:
-        raise TypeError("Argument `figsize` must be a tuple.")
-    if suptitle is not None and type(suptitle) not in (str, bool):
+    for name, value in (("nrows", nrows), ("ncols", ncols)):
+        if value is not None and not _is_int(value):
+            raise TypeError(f"Argument `{name}` must be a positive integer.")
+        if value is not None and value < 1:
+            raise ValueError(f"Argument `{name}` must be a positive integer.")
+    if suptitle is not None and not isinstance(suptitle, (str, bool)):
         raise TypeError("Argument `suptitle` must be a string or a boolean.")
+
+    if pos is None:
+        layout = _layout_func(layout or "random")
+    else:
+        if layout is not None:
+            raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
+        if not (_is_sequence(pos) or isinstance(pos, Mapping)):
+            raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
 
     # Reject options not accepted by any downstream function, e.g., misspelled arguments.
     _check_opts(
@@ -353,7 +355,7 @@ def draw_datashader(
 
         # Get node positions, from dictionary or list, or compute them.
         if pos is not None:
-            pos_ = pos if type(pos) == dict else pos[t]
+            pos_ = pos if isinstance(pos, Mapping) else pos[t]
         else:
             opts_ = _get_opts(opts, layout_opts, t=t, sig=layout)
             pos_ = layout(G, **opts_)
@@ -619,7 +621,7 @@ def _get_values(G, color, kind: str = "nodes") -> list:
         return [_Color(color)] * n
 
     # Dictionary keyed by node or edge.
-    if isinstance(color, dict):
+    if isinstance(color, Mapping):
         if kind == "nodes":
             return [color.get(e) for e in elements]
         values = []

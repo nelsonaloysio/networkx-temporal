@@ -4,10 +4,12 @@ import networkx as nx
 
 from .datashader import _datashader_layout, _datashader_layouts
 from .unrolled import unrolled_layout
-from ...classes import is_static_graph
 from ...typing import StaticGraph, TemporalGraph
+from ...utils import is_static_graph
 
-_LAYOUTS = ["unrolled_layout"]
+_LAYOUTS = {
+    "unrolled_layout": unrolled_layout,
+}
 _NX_LAYOUTS = [f for f in dir(nx) if f.endswith("_layout")]
 
 
@@ -46,11 +48,11 @@ def _layout_func(layout):
     if callable(layout):
         return layout
 
-    if type(layout) == str:
+    if isinstance(layout, str):
         layout = f"{(layout or 'random').replace('_layout', '')}_layout"
 
         if layout in _LAYOUTS:
-            return globals()[layout]
+            return _LAYOUTS[layout]
         if layout in _NX_LAYOUTS:
             return getattr(nx, layout)
         if layout.startswith("datashader_"):

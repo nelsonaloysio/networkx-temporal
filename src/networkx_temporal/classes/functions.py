@@ -3,8 +3,9 @@ from typing import Any, List, Union
 import networkx as nx
 from networkx import NetworkXError
 
-from .types import is_static_graph, is_temporal_graph
 from ..typing import StaticGraph, TemporalGraph
+from ..utils import is_static_graph, is_temporal_graph, _is_ordered_iterable
+from .wraps import _copy
 
 
 def all_neighbors(TG: TemporalGraph, node: Any) -> iter:
@@ -55,8 +56,10 @@ def compose_all(
     :param object graphs: A list of :class:`~networkx_temporal.classes.TemporalGraph`
         or static NetworkX graph objects.
     """
-    if type(graphs) != list:
-        raise TypeError(f"Argument `graphs` must be a list, received: {type(graphs)}.")
+    if not _is_ordered_iterable(graphs) or is_static_graph(graphs) or is_temporal_graph(graphs):
+        raise TypeError(f"Argument `graphs` must be a list of graphs, received: {type(graphs)}.")
+
+    graphs = list(graphs)
     if len(graphs) == 0:
         raise ValueError("Argument `graphs` must contain at least one graph.")
 
@@ -103,23 +106,19 @@ def create_empty_copy(
     return TG
 
 
-def edge_subgraph(self: TemporalGraph, edges: list) -> TemporalGraph:
+def edge_subgraph(TG: TemporalGraph, edges: list) -> TemporalGraph:
     """ Returns a subgraph view with the specified edges.
 
     :param edges: A list of edges to include in the subgraph.
     """
-    TG = self.__class__(t=0)
-    TG.graphs = {t: G.edge_subgraph(edges) for t, G in self.items()}
-    return TG
+    return _copy(TG, [G.edge_subgraph(edges) for G in TG])
 
-def subgraph(self: TemporalGraph, nodes: list) -> TemporalGraph:
+def subgraph(TG: TemporalGraph, nodes: list) -> TemporalGraph:
     """ Returns a subgraph view with the specified nodes.
 
     :param nodes: A list of nodes to include in the subgraph.
     """
-    TG = self.__class__(t=0)
-    TG.graphs = {t: G.subgraph(nodes) for t, G in self.items()}
-    return TG
+    return _copy(TG, [G.subgraph(nodes) for G in TG])
 
 
 def from_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGraph, StaticGraph]:
@@ -178,11 +177,11 @@ def from_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalG
             nx.set_edge_attributes(H, weight, "weight")
         return H
 
-    TG = TemporalDiGraph(t=0) if graph.is_directed() else TemporalGraph(t=0)
-    TG.add_snapshots_from([from_multigraph(H) for H in graph])
-    TG.name = graph.name
-    TG.index = graph.index
-    return TG
+    return _copy(
+        graph,
+        [from_multigraph(H) for H in graph],
+        TemporalDiGraph if graph.is_directed() else TemporalGraph,
+    )
 
 
 def to_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGraph, StaticGraph]:
@@ -214,17 +213,17 @@ def to_multigraph(graph: Union[TemporalGraph, StaticGraph]) -> Union[TemporalGra
         H.add_edges_from(graph.edges(data=True))
         return H
 
-    TG = TemporalMultiDiGraph(t=0) if graph.is_directed() else TemporalMultiGraph(t=0)
-    TG.add_snapshots_from([to_multigraph(H) for H in graph])
-    TG.name = graph.name
-    TG.index = graph.index
-    return TG
+    return _copy(
+        graph,
+        [to_multigraph(H) for H in graph],
+        TemporalMultiDiGraph if graph.is_directed() else TemporalMultiGraph,
+    )
 
 
-def isolates(self) -> list:
+def isolates(TG: TemporalGraph) -> list:
     """ Returns list of node isolates in each snapshot.
     """
-    return [list(nx.isolates(G)) for G in self]
+    return [list(nx.isolates(G)) for G in TG]
 
 
 def relabel_nodes(
@@ -244,8 +243,8 @@ def relabel_nodes(
         raise TypeError("Input must be a temporal or static NetworkX graph.")
     if is_static_graph(graph):
         return nx.relabel_nodes(graph, mapping, copy=copy)
-    TG = graph.__class__(t=0)
-    TG.graphs = {t: nx.relabel_nodes(g, mapping, copy=copy) for t, g in graph.items()}
+    TG = graph.copy()
+    TG.graphs = [nx.relabel_nodes(g, mapping, copy=copy) for g in graph.graphs]
     return TG
 
 
@@ -264,11 +263,15 @@ def set_edge_attributes(
     """
     if not is_temporal_graph(graph) and not is_static_graph(graph):
         raise TypeError("Input must be a temporal or static NetworkX graph.")
+
     if is_static_graph(graph):
         nx.set_edge_attributes(graph, name=name, values=values)
         return graph
+
     for t, g in enumerate(graph):
-        nx.set_edge_attributes(g, name=name, values=values[t] if type(values) == list else values)
+        nx.set_edge_attributes(
+            g, name=name, values=values[t] if isinstance(values, list) else values)
+
     return graph
 
 def set_node_attributes(
@@ -292,6 +295,7 @@ def set_node_attributes(
         return graph
 
     for t, g in enumerate(graph):
-        nx.set_node_attributes(g, name=name, values=values[t] if type(values) == list else values)
+        nx.set_node_attributes(
+            g, name=name, values=values[t] if isinstance(values, list) else values)
 
     return graph

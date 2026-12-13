@@ -1,6 +1,6 @@
 from typing import List, Optional, Union
 
-from ...classes.types import is_static_graph, is_temporal_graph
+from ..types import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
 
 

@@ -3,7 +3,7 @@ from typing import Any, List, Optional, Union
 
 import networkx as nx
 
-from ..classes.types import is_static_graph, is_temporal_graph
+from .types import is_static_graph, is_temporal_graph
 from ..typing import StaticGraph, TemporalGraph, Literal
 
 
@@ -245,7 +245,7 @@ def map_edge_attr_to_nodes(
     :param default: The default value to return if the attribute is not found.
     :param unique: Whether to discard duplicate attribute values. Default is ``False``.
     """
-    if type(attr) != str:
+    if not isinstance(attr, str):
         raise TypeError(f"Argument `attr` must be a string, received: {type(attr)}.")
 
     if unique:
@@ -332,7 +332,7 @@ def partition_edges(
     for i, assignments in enumerate(attr_values):
         partitions.append({})
         for edge, label in (
-            assignments.items() if type(assignments) == dict else enumerate(assignments)
+            assignments.items() if isinstance(assignments, Mapping) else enumerate(assignments)
         ):
             if label not in partitions[i]:
                 partitions[i][label] = set() if unique else []

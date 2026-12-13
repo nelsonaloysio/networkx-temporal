@@ -1,8 +1,8 @@
 from numbers import Number
 from typing import Any, Optional, Union
 
-from ...classes.types import is_static_graph
 from ...typing import TemporalGraph, StaticGraph, Literal
+from ...utils import is_static_graph
 
 
 def degree(
@@ -195,6 +195,8 @@ def _degree(
         raise ValueError(f"Argument `degree` not in ('degree', 'in_degree', 'out_degree').")
 
     degrees = getattr(TG, degree)(nbunch=nbunch, weight=weight)
+    if is_static_graph(TG):
+        return degrees  # As in NetworkX: a number for a single node, or a degree view.
 
     # Single node: sum over snapshots where it exists, or None if it exists in none.
     if nbunch is not None and degrees and all(d is None or isinstance(d, Number) for d in degrees):
@@ -215,18 +217,26 @@ def _degree_centrality(
     weight: Optional[str] = None,
 ) -> Union[dict, float]:
 
+    graphs = [TG] if is_static_graph(TG) else TG
+
     degrees = _degree(TG, degree=degree, nbunch=nbunch, weight=weight)
 
     order = len({
         node
-        for G in ([TG] if is_static_graph(TG) else TG)
+        for G in graphs
         for node in G.nodes()
     })
 
-    if type(degrees) == int:
+    if degrees is None:
+        return None  # Single node not in any snapshot of a temporal graph.
+    if order <= 1:
+        # Graphs with at most one node have centrality 1, as in NetworkX.
+        return 1 if isinstance(degrees, Number) else {node: 1 for node in dict(degrees)}
+
+    if isinstance(degrees, Number):
         return degrees / (order - 1)
 
     return {
         node: d / (order - 1)
-        for node, d in degrees.items()
+        for node, d in dict(degrees).items()  # Degree view if static graph.
     }

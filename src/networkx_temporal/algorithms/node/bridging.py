@@ -1,7 +1,7 @@
 from typing import List, Optional, Union
 
-from ...classes.types import is_static_graph
 from ...typing import StaticGraph, TemporalGraph
+from ...utils import is_static_graph
 
 
 def bridging_centrality(

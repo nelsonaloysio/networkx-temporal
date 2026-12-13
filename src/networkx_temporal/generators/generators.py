@@ -2,19 +2,29 @@ from typing import List, Optional, Union
 
 import numpy as np
 
+from ..utils import _is_int, _is_float, _is_number, _is_ordered_iterable, _is_sequence
 
-def community_matrix_from_vector(*community_vectors: np.ndarray) -> np.ndarray:
+# Seed types accepted by `np.random.default_rng`, besides integers.
+_SEED_TYPES = (np.random.SeedSequence, np.random.BitGenerator, np.random.Generator)
+
+
+def community_matrix_from_vector(community_vector: np.ndarray) -> np.ndarray:
     """ Converts a community vector into a matrix.
 
-    :param community_vectors: Community assignment vector(s) with shape ``(n_nodes,)``.
+    :param community_vector: Community assignment vector with shape ``(n_nodes,)``.
     """
-    n_nodes = sum(len(vector) for vector in community_vectors)
-    k_communities = max(max(vector) for vector in community_vectors) + 1
-    C = np.zeros((n_nodes, k_communities))
+    if not (
+        (isinstance(community_vector, np.ndarray) or _is_sequence(community_vector))
+        and all(map(_is_int, community_vector))
+    ):
+        raise TypeError("Community vector must be a list or array of integers.")
+    if not len(community_vector) or any(c < 0 for c in community_vector):
+        raise ValueError("Community vector must be non-empty, with non-negative labels.")
 
-    for community_vector in community_vectors:
-        for i, c in enumerate(community_vector):
-            C[i, c] = 1
+    C = np.zeros((len(community_vector), max(community_vector) + 1))
+
+    for i, c in enumerate(community_vector):
+        C[i, c] = 1
 
     return C
 
@@ -54,21 +64,32 @@ def generate_block_matrix(
     :param p: Edge probability among nodes in the same community.
     :param q: Edge probability among nodes in different communities.
     """
-    if type(k) is not int or k <= 1:
+    if not _is_int(k):
+        raise TypeError("Communities `k` must be an integer larger than 1.")
+    if k <= 1:
         raise ValueError("Communities `k` must be an integer larger than 1.")
-    if type(p) == float and not 0 <= p <= 1:
+    if p is not None and not (
+        _is_number(p) or isinstance(p, np.ndarray) or _is_ordered_iterable(p)
+    ):
+        raise TypeError("Diagonal `p` must be a float or list of floats.")
+    if q is not None and not (
+        _is_number(q) or isinstance(q, np.ndarray) or _is_ordered_iterable(q)
+    ):
+        raise TypeError("Off-diagonal `q` must be a float or list of floats.")
+    if _is_float(p) and not 0 <= p <= 1:
         raise ValueError("Diagonal `p` must be a float or list of floats between 0 and 1.")
-    if type(q) == float and not 0 <= q <= 1:
+    if _is_float(q) and not 0 <= q <= 1:
         raise ValueError("Off-diagonal `q` must be a float or list of floats between 0 and 1.")
 
-    if type(p) == list:
+    if _is_ordered_iterable(p):
+        p = p if isinstance(p, np.ndarray) else np.array(list(p))
         if len(p) != k:
             raise ValueError("If `p` is a list, its length must match number of communities `k`.")
-        p = np.array(p)
-    if type(q) == list:
+
+    if _is_ordered_iterable(q):
+        q = q if isinstance(q, np.ndarray) else np.array(list(q))
         if len(q) != k:
             raise ValueError("If `q` is a list, its length must match number of communities `k`.")
-        q = np.array(q)
 
     if p is None and q is None:
         p = q = 1 / k
@@ -137,18 +158,30 @@ def generate_community_vector(
 
     if n is None:
         raise ValueError("Argument `nodes` must be provided.")
-    if type(n) == int and k is None:
+    if _is_ordered_iterable(n):
+        n = list(n)
+    if not (_is_int(n) or (isinstance(n, list) and all(map(_is_int, n)))):
+        raise TypeError("Argument `nodes` must be a positive integer or a list of integers.")
+    if _is_int(n) and k is None:
         raise ValueError("If `nodes` is an integer, `k` (number of communities) must be provided.")
-    if type(n) == int and n < 1:
-        raise ValueError("Argument `n` must be a positive integer.")
-    if type(k) == int and k < 1:
-        raise ValueError("Argument `k` must be a positive integer.")
-    if shuffle is not None and type(shuffle) != bool:
-        raise ValueError("Argument `shuffle` must be a boolean.")
+    if _is_int(n) and n < 1:
+        raise ValueError("Argument `nodes` must be a positive integer.")
+    if isinstance(n, list) and (any(c < 0 for c in n) or not any(n)):
+        raise ValueError("Community sizes in `nodes` must be non-negative, with at least one "
+                         "positive.")
+    if k is not None:
+        if not _is_int(k):
+            raise TypeError("Argument `k` must be a positive integer.")
+        if k < 1:
+            raise ValueError("Argument `k` must be a positive integer.")
+    if shuffle is not None and not isinstance(shuffle, bool):
+        raise TypeError("Argument `shuffle` must be a boolean.")
+    if seed is not None and not (_is_int(seed) or isinstance(seed, _SEED_TYPES)):
+        raise TypeError("Argument `seed` must be an integer.")
 
     community_vector = np.array(
         [_ for _ in [[c]*n for c in range(k)] for _ in _]
-        if type(n) == int else
+        if _is_int(n) else
         [_ for _ in [[i]*c for i, c in enumerate(n)] for _ in _]
     )
 
@@ -213,8 +246,12 @@ def generate_community_matrix(
     :param shuffle: If ``True``, vector elements are shuffled. Optional.
     :param seed: Random seed for reproducibility. Optional.
     """
+    if _is_ordered_iterable(nodes):
+        nodes = list(nodes)
     community_vector = generate_community_vector(nodes=nodes, k=k, shuffle=shuffle, seed=seed)
-    C = np.zeros((len(community_vector), max(community_vector) + 1))
+    # One column per community, including empty ones, e.g., trailing sizes of zero.
+    k = len(nodes) if isinstance(nodes, list) else k
+    C = np.zeros((len(community_vector), k))
 
     for i, c in enumerate(community_vector):
         C[i, c] = 1
@@ -303,32 +340,49 @@ def generate_degree_vector(
         or a ``list`` with the number of nodes in each community (their sizes).
     :param min_degree: Minimum node degree. Defaults to ``1``.
     :param max_degree: Maximum node degree. Defaults to ``nodes - 1``.
-    :param alpha: Exponent for power-law degree distribution.
+    :param alpha: Exponent ``alpha > 1`` for power-law degree distribution.
     :param phi: Standard deviation factor for normal (Gaussian) distribution.
+        If ``phi=0``, returns a uniform distribution.
     :param mu: Mean of the normal distribution. Optional.
         Defaults to :math:`(d_{min} + d_{max})/2` if unset.
     :param shuffle: If ``True``, vector elements are shuffled. Default.
     :param seed: Random seed for reproducibility. Optional.
     """
-    if type(nodes) == int:
+    if _is_int(nodes):
         nodes = [nodes]
 
-    if type(nodes) != list:
-        raise ValueError("Argument `nodes` must be a positive integer or a list of integers.")
+    if not _is_ordered_iterable(nodes):
+        raise TypeError("Argument `nodes` must be a positive integer or a list of integers.")
+    nodes = list(nodes)
+    if not all(map(_is_int, nodes)):
+        raise TypeError("Argument `nodes` must be a positive integer or a list of integers.")
+    if any(n < 0 for n in nodes):
+        raise ValueError("Community sizes in `nodes` must be non-negative.")
+
+    if min_degree is not None and not _is_int(min_degree):
+        raise TypeError("Argument `min_degree` must be a non-negative integer.")
+    if max_degree is not None and not _is_int(max_degree):
+        raise TypeError("Argument `max_degree` must be a non-negative integer >= `min_degree`.")
     if min_degree is not None and min_degree < 0:
-        raise ValueError("Argument `min_degree` must be a non-negative value.")
+        raise ValueError("Argument `min_degree` must be a non-negative integer.")
     if max_degree is not None and max_degree < (min_degree or 0):
-        raise ValueError("Argument `max_degree` must be a non-negative value >= `min_degree`.")
+        raise ValueError("Argument `max_degree` must be a non-negative integer >= `min_degree`.")
     if alpha is not None and phi is not None:
         raise ValueError("Arguments `alpha` and `phi` are mutually exclusive.")
-    if alpha is not None and alpha <= 0:
-        raise ValueError("Argument `alpha` must be a positive integer or float.")
+    if alpha is not None and not _is_number(alpha):
+        raise TypeError("Argument `alpha` must be an integer or float > 1.")
+    if alpha is not None and alpha <= 1:
+        raise ValueError("Argument `alpha` must be an integer or float > 1.")
+    if phi is not None and not _is_number(phi):
+        raise TypeError("Argument `phi` must be an integer or float.")
+    if mu is not None and not _is_number(mu):
+        raise TypeError("Argument `mu` must be an integer or float.")
     if mu is not None and phi is None:
         raise ValueError("Argument `mu` can only be set if `phi` is also set.")
-    if shuffle is not None and type(shuffle) != bool:
-        raise ValueError("Argument `shuffle` must be a boolean.")
-    if seed is not None and not (type(seed) == int):
-        raise ValueError("Argument `seed` must be an integer.")
+    if shuffle is not None and not isinstance(shuffle, bool):
+        raise TypeError("Argument `shuffle` must be a boolean.")
+    if seed is not None and not _is_int(seed):
+        raise TypeError("Argument `seed` must be an integer.")
 
     degree_vector = np.zeros(sum(nodes), dtype=int)
     d_min = 1 if min_degree is None else min_degree
@@ -429,10 +483,19 @@ def generate_transition_matrix(
     :param uniform_all: If ``True``, nodes remain in their current communities with
         an added probability :math:`(1 - \\eta)/k`. Default is ``False``.
     """
+    if not _is_int(k):
+        raise TypeError("Communities `k` must be an integer larger than 1.")
+    if k <= 1:
+        raise ValueError("Communities `k` must be an integer larger than 1.")
+    if eta is not None and not (_is_number(eta) or _is_ordered_iterable(eta)):
+        raise TypeError("Argument `eta` must be a float or list of floats.")
+    if uniform_all is not None and not isinstance(uniform_all, bool):
+        raise TypeError("Argument `uniform_all` must be a boolean.")
+
     if eta is None:
         eta = 1 / k
 
-    eta = np.array(eta)
+    eta = np.array(list(eta) if _is_ordered_iterable(eta) else eta, dtype=float)
     off_diagonal = (1 - eta) / (k - 1)
 
     if uniform_all:
@@ -520,8 +583,15 @@ def transition_node_memberships(
     :param transition_matrix: The transition probability matrix.
     :param seed: Random seed for reproducibility. Optional.
     """
-    communities = np.array(communities)
-    transition_matrix = np.array(transition_matrix, dtype=float)
+    if not _is_ordered_iterable(communities):
+        raise TypeError("Argument `communities` must be a vector or matrix.")
+    if not _is_ordered_iterable(transition_matrix):
+        raise TypeError("Argument `transition_matrix` must be a matrix.")
+    if seed is not None and not (_is_int(seed) or isinstance(seed, _SEED_TYPES)):
+        raise TypeError("Argument `seed` must be an integer.")
+
+    communities = np.array(list(communities))
+    transition_matrix = np.array(list(transition_matrix), dtype=float)
 
     if np.any(transition_matrix < 0):
         raise ValueError("Transition matrix must be non-negative.")

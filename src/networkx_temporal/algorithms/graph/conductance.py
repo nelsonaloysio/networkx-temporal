@@ -2,9 +2,8 @@ from typing import List, Optional, Union
 
 import networkx as nx
 
-from ...classes.types import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
-from ...utils import map_attr_to_nodes, partition_nodes
+from ...utils import is_static_graph, is_temporal_graph, map_attr_to_nodes, partition_nodes
 
 
 def conductance(
