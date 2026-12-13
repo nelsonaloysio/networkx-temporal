@@ -61,6 +61,7 @@
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
+- Function `to_snap` failing for non-string nodes and node attributes.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
