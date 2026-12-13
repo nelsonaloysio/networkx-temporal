@@ -28,6 +28,7 @@ def test_docs(*args, **kwargs) -> None:
     test_metrics()
     test_community()
     test_gpu(gpu=gpu, pubmed=pubmed)
+    test_drawing()
 
     print("All tests passed!")
 
@@ -667,12 +668,12 @@ def test_community() -> None:
     log.info("Generate graph")
     TG = tx.TemporalGraph()
 
-    for r in [0, .125, .25, .375]:
-        p = tx.generate_block_matrix(k=5, p=.9-r, q=.1+r)
+    for r in [.05, .1, .15, .2]:
+        p = tx.generate_block_matrix(k=5, p=1-r, q=0+r)
         G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=10)
         TG.add_snapshot(G)
 
-    assert str(TG) == "TemporalGraph (t=4) with 25 nodes and 426 edges"
+    assert str(TG) == "TemporalGraph (t=4) with 25 nodes and 293 edges"
 
     colors = plt.cm.tab10.colors
 
@@ -726,7 +727,7 @@ def test_community() -> None:
                 for t, G in enumerate(TG)
             ],
             connectionstyle="arc3,rad=0.1",
-            suptitle="Modularity optimization on each graph snapshot")
+            suptitle="Modularity optimization on graph snapshots")
 
     log.info("Optimizing multislice modularity")
     multislice_assignments = tx.leiden_communities(TG, seed=0)
@@ -780,7 +781,7 @@ def test_community() -> None:
 
     log.info("Time-aware quality functions")
     Q_ms = tx.modularity_multislice(TG, multislice_assignments, interslice_weight=1)
-    assert f"{Q_ms:.3f}" == "0.205"
+    assert f"{Q_ms:.3f}" == "0.519"
 
     log.info("Mixed-membership communities")
     TG = tx.TemporalGraph()
@@ -814,6 +815,84 @@ def test_community() -> None:
     plt.close("all")
 
 
+def test_drawing() -> None:
+    """ docs/source/examples/drawing.rst """
+    log.info("test_drawing")
+
+    log.info("Renderers")
+    TG = tx.example_sbm_graph()
+    assert str(TG) == "TemporalMultiGraph (t=3) with 75 nodes and 620 edges"
+
+    node_color = tx.get_node_attributes(TG, "community", index=False)
+
+    log.info("Drawing with NetworkX")
+    tx.draw(TG, layout="kamada_kawai", figsize=(6, 2), node_size=50,
+            temporal_node_color=node_color, suptitle="Example SBM graph")
+
+    TGs = tx.temporal_graph(directed=True)
+    TGs.add_edges_from([
+        ("a", "b", {"time": 0}),
+        ("c", "b", {"time": 1}),
+        ("d", "c", {"time": 2}),
+        ("d", "e", {"time": 2}),
+        ("a", "c", {"time": 2}),
+        ("f", "e", {"time": 3}),
+        ("f", "a", {"time": 3}),
+        ("f", "b", {"time": 3}),
+    ])
+    TGs = TGs.slice(attr="time")
+    assert str(TGs) == "TemporalMultiDiGraph (t=4) with 6 nodes and 8 edges"
+
+    pos = tx.layout(TGs.to_static(), layout="kamada_kawai")
+    tx.draw(TGs, pos=pos, figsize=(8, 2), labels=True, edge_labels="time",
+            node_size=250, node_opts={"node_color": "tab:blue"},
+            edge_opts={"edge_color": "tab:gray"}, border=True)
+
+    fig = tx.draw_networkx_edges(TGs, pos=pos, figsize=(8, 2), border=True,
+                                 edge_opts={"edge_color": "tab:gray",
+                                            "connectionstyle": "arc3,rad=0.1"})
+    tx.draw_networkx_nodes(TGs, pos=pos, ax=fig.axes, border=True,
+                           node_opts={"node_color": "tab:blue", "node_size": 250})
+    tx.draw_networkx_labels(TGs, pos=pos, ax=fig.axes, border=True, labels=True)
+
+    UTG = TGs.to_unrolled()
+    tx.draw(UTG, layout="unrolled_layout", figsize=(8, 2), node_size=400,
+            font_size=8, labels=True, border=True,
+            node_opts={"node_color": "tab:blue"})
+
+    log.info("Drawing with Datashader")
+    tx.draw(TG, backend="datashader", layout="kamada_kawai", figsize=(6, 2),
+            node_size=50, temporal_node_color=node_color,
+            suptitle="Example SBM graph")
+
+    tx.draw(TG, backend="datashader", layout="kamada_kawai", figsize=(6, 2),
+            node_size=50, node_color="community",
+            edge_opts={"edge_color": "tab:gray", "alpha": 0.5, "min_alpha": 0.05},
+            border=True)
+
+    tx.draw(TG, backend="datashader", method="bundle", layout="circular",
+            figsize=(6, 2), node_color="community")
+
+    block_matrix = tx.generate_block_matrix(3, 0.2, 0.01)
+    community_vector = tx.generate_community_vector(250, 3)
+    transition_matrix = tx.generate_transition_matrix(3, 0.9)
+    LTG = tx.dynamic_stochastic_block_model(
+        block_matrix, community_vector, transition_matrix=transition_matrix, t=3, seed=0)
+    assert str(LTG) == "TemporalMultiGraph (t=3) with 750 nodes and 61828 edges"
+
+    tx.draw(LTG, backend="datashader", layout="circular", figsize=(6, 2),
+            node_color="community")
+
+    tx.draw(TGs, backend="datashader", pos=pos, figsize=(8, 2),
+            labels=True, edge_labels="time", border=True)
+
+    log.info("GPU-accelerated drawing")
+    tx.draw(TG, layout="forceatlas2", layout_opts={"seed": 0}, figsize=(6, 2),
+            node_opts={"node_size": 50}, temporal_node_color=node_color)
+
+    plt.close("all")
+
+
 def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
     """ docs/source/examples/gpu.rst
 
@@ -827,7 +906,7 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
 
     log.info("Community detection")
     TG = tx.example_sbm_graph()
-    assert str(TG) == "TemporalMultiGraph (t=3) with 75 nodes and 589 edges"
+    assert str(TG) == "TemporalMultiGraph (t=3) with 75 nodes and 620 edges"
 
     log.info("Spectral clustering")
     y_pred = tx.spectral_clustering(TG, k=3)  # operator="laplacian" (default)
@@ -884,24 +963,24 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
         TG = tx.pubmed_graph()
         assert str(TG) == "TemporalDiGraph named 'PubMed' (t=42) with 19717 nodes and 44335 edges"
 
-        y = tx.leiden_communities(TG, max_iter=2, device="cpu")
+        y = tx.leiden_communities(TG, n_iterations=2, device="cpu")
         assert [len(s) for s in y] == TG.order()
 
         if gpu:
-            y = tx.leiden_communities(TG, max_iter=2, device="gpu")
+            y = tx.leiden_communities(TG, n_iterations=2, device="gpu")
             assert [len(s) for s in y] == TG.order()
-            y = tx.leiden_communities(TG, max_iter=2, device="gpu", refine=False)
+            y = tx.leiden_communities(TG, n_iterations=2, device="gpu", refine=False)
             assert [len(s) for s in y] == TG.order()
 
         log.info("Static modularity optimization")
         G = TG.to_static()
         assert str(G) == "DiGraph named 'PubMed' with 19717 nodes and 44335 edges"
 
-        y = tx.leiden_communities(G, max_iter=2, device="cpu")
+        y = tx.leiden_communities(G, n_iterations=2, device="cpu")
         assert len(y) == G.order()
 
         if gpu:
-            y = tx.leiden_communities(G, max_iter=2, device="gpu")
+            y = tx.leiden_communities(G, n_iterations=2, device="gpu")
             assert len(y) == G.order()
 
         log.info("Static supra-graph optimization")
@@ -912,7 +991,7 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
         assert G_supra.order() == 37003
 
         if gpu:
-            y = tx.leiden_communities(G_supra, max_iter=2, device="gpu")
+            y = tx.leiden_communities(G_supra, n_iterations=2, device="gpu")
             assert len(y) == G_supra.order()
 
     log.info("Compare detection accuracy")
@@ -920,17 +999,17 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
 
     # Multislice modularity optimization.
     TG = tx.example_sbm_graph()
-    y_cpu_TG = tx.leiden_communities(TG, device="cpu", max_iter=max_iter)
+    y_cpu_TG = tx.leiden_communities(TG, device="cpu", n_iterations=max_iter)
     if gpu:
-        y_gpu_TG = tx.leiden_communities(TG, device="gpu", max_iter=max_iter)
-        y_gpu_TG_norefine = tx.leiden_communities(TG, device="gpu", max_iter=max_iter,
+        y_gpu_TG = tx.leiden_communities(TG, device="gpu", n_iterations=max_iter)
+        y_gpu_TG_norefine = tx.leiden_communities(TG, device="gpu", n_iterations=max_iter,
                                                   refine=False)
 
     # Static modularity optimization.
     G = TG.to_static()
-    y_cpu_G = tx.leiden_communities(G, device="cpu", max_iter=max_iter)
+    y_cpu_G = tx.leiden_communities(G, device="cpu", n_iterations=max_iter)
     if gpu:
-        y_gpu_G = tx.leiden_communities(G, device="gpu", max_iter=max_iter)
+        y_gpu_G = tx.leiden_communities(G, device="gpu", n_iterations=max_iter)
 
     # Build supra-graph connecting nodes across time slices (default interslice_weight=1.0).
     adj, offsets = tx.to_supra_adjacency_matrix(TG, return_offsets=True)
@@ -938,7 +1017,7 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
 
     # Supra-graph (static) modularity optimization.
     if gpu:
-        y_gpu_G_supra = tx.leiden_communities(G_supra, device="gpu", max_iter=max_iter)
+        y_gpu_G_supra = tx.leiden_communities(G_supra, device="gpu", n_iterations=max_iter)
         y_gpu_G_supra = [y_gpu_G_supra[offsets[t]:offsets[t] + len(TG[t])]
                          for t in range(len(TG))]
 
@@ -996,13 +1075,13 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
     # Supra-graph (static) modularity optimization.
     G_supra_ = tx.from_scipy(adj)
     if gpu:
-        y_gpu_G_supra_ = tx.leiden_communities(G_supra_, max_iter=max_iter, device="gpu")
+        y_gpu_G_supra_ = tx.leiden_communities(G_supra_, n_iterations=max_iter, device="gpu")
         y_gpu_G_supra_ = [y_gpu_G_supra_[offsets[t]:offsets[t] + len(TG[t])]
                           for t in range(len(TG))]
 
-    assert str(G) == "MultiGraph with 75 nodes and 589 edges"
-    assert str(G_supra) == "MultiGraph with 225 nodes and 690 edges"
-    assert str(G_supra_) == "MultiGraph with 225 nodes and 765 edges"
+    assert str(G) == "MultiGraph with 75 nodes and 620 edges"
+    assert str(G_supra) == "MultiGraph with 224 nodes and 721 edges"
+    assert str(G_supra_) == "MultiGraph with 224 nodes and 795 edges"
 
     if gpu:
         temporal_node_color = [
@@ -1022,6 +1101,43 @@ def test_gpu(gpu: bool = False, pubmed: bool = False) -> None:
             pos=[*pos, *pos, *pos], node_size=50, title=title,
             temporal_node_color=temporal_node_color)
 
+    log.info("Accelerating temporal graph drawing")
+    node_color = tx.get_node_attributes(TG, "community", index=False)
+
+    log.info("GPU layouts with nx-cugraph")
+    layout_opts = {"seed": 0}
+    if "cugraph" in nx.forceatlas2_layout.backends:
+        layout_opts["backend"] = "cugraph"
+    pos = tx.layout(TG.to_static(), layout="forceatlas2", **layout_opts)
+
+    log.info("Drawing with NetworkX (GPU layout)")
+    tx.draw(TG, pos=pos, figsize=(6, 2), node_opts={"node_size": 50},
+            temporal_node_color=node_color, suptitle="ForceAtlas2 layout")
+
+    log.info("Drawing with Datashader (GPU layout)")
+    tx.draw(TG, backend="datashader", pos=pos, figsize=(6, 2),
+            node_color="community",
+            edge_opts={"edge_color": "tab:gray", "alpha": 0.5, "min_alpha": 0.05},
+            suptitle="ForceAtlas2 layout")
+
+    log.info("Compare drawing runtimes")
+    import timeit
+    backends = ["networkx"]
+    if "cugraph" in nx.forceatlas2_layout.backends:
+        backends.append("cugraph")
+    runtimes = {
+        backend: min(timeit.repeat(
+            lambda: tx.layout(TG.to_static(), layout="forceatlas2",
+                              seed=0, backend=backend),
+            number=1, repeat=3))
+        for backend in backends
+    }
+    fig, ax = plt.subplots(figsize=(4, 3))
+    bars = ax.bar(backends, [runtimes[b] for b in backends])
+    ax.bar_label(bars, fmt="%.3g s", padding=2)
+    ax.set_ylabel("Runtime (s)")
+    ax.set_title("ForceAtlas2 layout on SBM graph")
+    ax.margins(y=0.15)
     plt.close("all")
 
 

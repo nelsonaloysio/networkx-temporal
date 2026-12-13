@@ -17,21 +17,21 @@ import networkx as nx
 import networkx_temporal as tx
 import numpy as np
 import pandas as pd
-from networkx_temporal.generators.datasets import DATASETS
 from networkx_temporal.typing import Literal, TemporalGraph
-from networkx_temporal.readwrite.readwrite import READERS, WRITERS
-from networkx_temporal.utils.convert import FORMATS
+from networkx_temporal.readwrite.readwrite import _READERS, _WRITERS
+from networkx_temporal.utils.convert import _FORMATS
 
 from test_data import _COLLEGEMSG, _PUBMED, _SCHOOL, _TRAVIAN
+_DATASETS = ["collegemsg", "pubmed", "school", "travian"]
 
 # File formats with both a reader and a writer, from NetworkX or this package.
-FILE_FORMATS = sorted(
+_FILE_FORMATS = sorted(
     {f[6:] for f in dir(nx) if f.startswith("write_") and hasattr(nx, f"read_{f[6:]}")}
-    | (READERS.keys() & WRITERS.keys())
+    | (_READERS.keys() & _WRITERS.keys())
 )
 
-LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-LOG_LEVELS = Literal
+_LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+_LOG_LEVELS = Literal
 
 
 def _raises(func, error) -> bool:
@@ -52,7 +52,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     if "all" in test_dataset:
         test_dataset = DATASETS
     if "all" in test_convert:
-        test_convert = FORMATS
+        test_convert = _FORMATS
 
     TG = test_temporal_graph()
     test_copy_graph(TG)
@@ -85,12 +85,12 @@ def test_networkx_temporal(*args, **kwargs) -> None:
 
     if test_dataset:
         for dataset in test_dataset:
-            assert dataset in DATASETS, f"Unsupported dataset: '{dataset}' not in {DATASETS}"
+            assert dataset in _DATASETS, f"Unsupported dataset: '{dataset}' not in {_DATASETS}"
             test_dataset_graph(dataset)
 
     if test_convert:
         for pkg in test_convert:
-            assert pkg in FORMATS, f"Unsupported package: '{pkg}' not in {FORMATS}"
+            assert pkg in _FORMATS, f"Unsupported package: '{pkg}' not in {_FORMATS}"
             test_convert_graph(TG, pkg)
 
     print("All tests passed!")
@@ -1161,20 +1161,20 @@ if __name__ == "__main__":
                         help="Set the logging level.")
 
     parser.add_argument("--convert",
-                        choices=["all"] + FORMATS,
+                        choices=["all"] + _FORMATS,
                         default=["igraph"],
                         dest="test_convert",
                         help="Perform tests for the specified packages.",
                         nargs="+")
 
     parser.add_argument("--format",
-                        choices=FILE_FORMATS,
+                        choices=_FILE_FORMATS,
                         default="graphml",
                         dest="test_format",
                         help="File format to write and read graphs with.")
 
     parser.add_argument("--dataset",
-                        choices=["all"] + DATASETS,
+                        choices=["all"] + _DATASETS,
                         default=["collegemsg"],
                         dest="test_dataset",
                         help="Perform tests for the specified datasets.",
@@ -1184,6 +1184,6 @@ if __name__ == "__main__":
     log_level = args.__dict__.pop("log_level")
 
     if log_level is not None:
-        log.basicConfig(format=LOG_FORMAT, level=getattr(log, log_level.upper()))
+        log.basicConfig(format=_LOG_FORMAT, level=getattr(log, log_level.upper()))
 
     test_networkx_temporal(**vars(args))

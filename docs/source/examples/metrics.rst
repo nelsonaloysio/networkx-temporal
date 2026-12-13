@@ -85,7 +85,7 @@ and edges, including their copies:
 
    >>> tx.draw(TG, figsize=(8,2), layout="kamada_kawai", labels=True)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_8_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_0.png
    :align: center
 
 |
@@ -129,7 +129,7 @@ Converting the graph to undirected, we also obtain nodes that have node
 
    >>> list(TG.to_undirected().neighbors("c"))
 
-   [['b'], ['b'], ['a', 'd'], []]
+   [['b'], ['b'], ['d', 'a'], []]
 
 .. hint::
 
@@ -157,7 +157,7 @@ as their neighbor:
 
    >>> list(tx.neighbors(TG.to_undirected(), "c"))
 
-   ['a', 'd', 'b']
+   ['d', 'a', 'b']
 
 Indexes allow to restrict the search to specific snapshots in time, e.g.,
 from :math:`t=0` to :math:`t=1`:
@@ -196,9 +196,9 @@ for each snapshot:
    ...     print(f"t={t}: {katz}")
 
    t=0: {'a': 0.54, 'b': 0.65, 'c': 0.54}
-   t=1: {'b': 0.74, 'c': 0.67}
+   t=1: {'c': 0.67, 'b': 0.74}
    t=2: {'a': 0.46, 'c': 0.56, 'd': 0.46, 'e': 0.51}
-   t=3: {'a': 0.51, 'b': 0.51, 'e': 0.51, 'f': 0.46}
+   t=3: {'f': 0.46, 'e': 0.51, 'a': 0.51, 'b': 0.51}
 
 Note that we first converted the multigraph to a simple graph (without parallel edges) using the
 :func:`~networkx_temporal.classes.from_multigraph` function, as the algorithm implementation
@@ -230,9 +230,9 @@ return the results per snapshot:
    >>> # TG.out_degree()
 
    [DiMultiDegreeView({'a': 1, 'b': 2, 'c': 1}),
-    DiMultiDegreeView({'b': 1, 'c': 1}),
+    DiMultiDegreeView({'c': 1, 'b': 1}),
     DiMultiDegreeView({'a': 1, 'c': 2, 'd': 2, 'e': 1}),
-    DiMultiDegreeView({'a': 1, 'b': 1, 'e': 1, 'f': 3})]
+    DiMultiDegreeView({'f': 3, 'e': 1, 'a': 1, 'b': 1})]
 
 .. code-block:: python
 
@@ -314,7 +314,7 @@ themselves. This graph is characterized by a degree centralization score of :mat
    >>> G = nx.star_graph(10)
    >>> tx.draw(G, layout="fruchterman_reingold")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_31_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_1.png
    :align: center
 
 |
@@ -332,7 +332,7 @@ considering node degrees per snapshot:
    >>> # tx.in_degree_centralization(TG)
    >>> # tx.out_degree_centralization(TG)
 
-   [1.0, 0.0, 0.3333333333333333, 1.0]
+   [1.0, None, 0.3333333333333333, 1.0]
 
 In directed graphs, the in-degree and out-degree centralization scores may differ:
 
@@ -525,7 +525,7 @@ Let's visualize the node degree distributions on the static graph, considering t
    >>> plt.suptitle("Node Degree Distributions on Static Graph", fontsize=11, y=1, fontweight="bold")
    >>> plt.show()
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_52_1.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_2.png
    :align: center
 
 |
@@ -615,7 +615,7 @@ Let's plot this information over time to better understand the students' activit
    >>>
    >>> plt.show()
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_56_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_3.png
    :align: center
 
 |
@@ -664,7 +664,7 @@ of their elements):
    >>>
    >>> plt.subplots_adjust(wspace=0.8)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_58_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_4.png
    :align: center
 
 |
@@ -686,7 +686,7 @@ There is also an anomalous period where very few nodes intersect with any other 
    >>>
    >>> plt.subplots_adjust(wspace=0.8)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_60_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-03-metrics_5.png
    :align: center
 
 |

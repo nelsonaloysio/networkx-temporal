@@ -23,8 +23,8 @@ Generate graph
 
 As a toy graph, let's use the simplest `Stochastic Block Model
 <https://networkx.org/documentation/stable/reference/generated/networkx.generators.community.stochastic_block_model.html>`__
-to generate 4 snapshots, in which each of the 5 clusters of 5
-nodes each continuously mix over time (decreasing assortativity):
+to generate 4 snapshots, in which the 5 clusters of 5
+nodes each present decreasing levels of assortativity (grow less densely connected):
 
 .. code-block:: python
 
@@ -70,7 +70,7 @@ Let's plot the graphs, with colors representing communities and within-community
    ...         node_color=node_color, edge_color=(0, 0, 0, .3),
    ...         suptitle="Ground truths")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_6_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_0.png
    :align: center
 
 |
@@ -120,7 +120,7 @@ fails to retrieve the true communities (ground truths) in the network:
    ...         connectionstyle="arc3,rad=0.1",
    ...         suptitle="Modularity optimization on static graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_10_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_1.png
    :align: center
 
 Running the same algorithm separately on each of the generated snapshots retrieves the correct
@@ -146,9 +146,9 @@ colors) are not fixed over snapshots, which makes it harder to track their mesos
    ...              for t, G in enumerate(TG)
    ...          ],
    ...          connectionstyle="arc3,rad=0.1",
-   ...          suptitle="Modularity optimization on graph snapshots")
+   ...          suptitle="Modularity optimization on each graph snapshot")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_12_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_2.png
    :align: center
 
 |
@@ -186,7 +186,7 @@ their mesoscale structures [3]_. This example uses the same algorithm as before:
    ...         connectionstyle="arc3,rad=0.1",
    ...         suptitle="Modularity optimization on multislice graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_14_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_3.png
    :align: center
 
 |
@@ -277,7 +277,7 @@ node :math:`d`:
    ... ])
    >>> tx.draw(TG, labels=True, layout="spring", node_color=list("rrr0ggg"))
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_22_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_4.png
    :align: center
 
 |
@@ -329,6 +329,19 @@ in both communities :math:`[0, 1]`:
 This illustrates how algorithms that consider both mixed and dynamic community assignments may be
 more fitting choices to graphs in which nodes are not restricted to a single community,
 including greedy optimization approaches, such as those using modularity as a quality function.
+
+
+GPU acceleration
+================
+
+Community detection algorithms can optionally run on GPUs through `CuPy
+<https://docs.cupy.dev/en/stable/install.html>`__ and `cuGraph
+<https://docs.nvidia.com/cugraph/latest/installation/getting_cugraph/>`__, substantially reducing
+computation times for large temporal graphs. Pass ``device='gpu'`` to
+:func:`~networkx_temporal.algorithms.leiden_communities` or
+:func:`~networkx_temporal.algorithms.spectral_clustering`, or set ``NX_GPU_AUTOCONFIG=1`` to
+enable GPU acceleration by default for supported algorithms. For Leiden, ``backend`` options
+include `leidenalg <https://leidenalg.readthedocs.io/>`__.
 
 .. seealso::
 

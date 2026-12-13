@@ -22,7 +22,7 @@ def leiden_communities(
     backend: Optional[_BACKEND] = "networkx_temporal",
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
-    """ Leiden algorithm [1]_ for community detection.
+    """ Leiden algorithm for community detection. [1]_
     By default optimizes
     :func:`~networkx_temporal.algorithms.modularity_multislice` if ``graph`` is a
     :class:`~networkx_temporal.classes.TemporalGraph` object, or

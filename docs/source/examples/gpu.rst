@@ -14,13 +14,13 @@ GPU acceleration
    <https://github.com/nelsonaloysio/networkx-temporal/blob/main/notebook/networkx-temporal-05-gpu.ipynb>`__.
 
 
-GPU acceleration allows to significantly speed up computations of algorithms for temporal graphs
-on specialized hardware. This guide demonstrates how to enable GPU acceleration in NetworkX-Temporal
-and provides some examples of its usage for community detection algorithms.
+GPU acceleration allows to significantly speed up computations for temporal graphs on specialized
+hardware. This guide demonstrates how to enable GPU acceleration in NetworkX-Temporal and provides
+examples for community detection algorithms and temporal graph drawing.
 
 
-Accelerating temporal graph algorithms
-======================================
+Prerequisites for GPU acceleration
+==================================
 
 Some algorithms for temporal networks can be computationally intensive,
 especially for large-scale networks. To address this, NetworkX-Temporal
@@ -68,7 +68,10 @@ Currently, only algorithms relevant for temporal community detection are impleme
 support for GPU acceleration: `spectral clustering <#spectral-graph-clustering>`_ [1]_ and the
 `Leiden <#leiden-communities>`_ [2]_ algorithm. Details on both are provided next, using the
 :func:`~networkx_temporal.algorithms.spectral_clustering` and
-:func:`~networkx_temporal.algorithms.leiden_communities` high-level functions.
+:func:`~networkx_temporal.algorithms.leiden_communities` high-level functions. Graph layouts used
+for drawing can additionally be accelerated through the `nx-cugraph
+<https://rapids.ai/nx-cugraph>`__ backend, as shown in the `Drawing graphs
+<#drawing-graphs>`__ section.
 
 
 Community detection
@@ -85,6 +88,7 @@ function, based on a stochastic block model (SBM) with dynamic community assignm
 
    TemporalMultiGraph (t=3) with 75 nodes and 620 edges
 
+The number of nodes in each community changes over time, confirming dynamic node assignments:
 
 .. code-block:: python
 
@@ -142,7 +146,7 @@ Leiden communities
 The :func:`~networkx_temporal.algorithms.leiden_communities` function supports CPU and GPU
 devices for greedy optimization with 'quality' functions such as modularity. If a temporal graph
 is provided, a supra-graph encoding with inter-slice couplings is constructed, and the multislice
-modularity [3]_ objective is optimized instead:
+modularity [3]_ objective is optimized instead.
 
 Let's plot the ground truths and the detected clusters for each time step and compare the results:
 
@@ -151,31 +155,12 @@ Let's plot the ground truths and the detected clusters for each time step and co
    >>> y_pred = tx.leiden_communities(TG)
    >>>
    >>> plot_temporal(TG, [y_true, y_pred],
-   ...              suptitle="Ground truth (top) vs. Leiden communities (bottom)")
+   ...               suptitle="Ground truth (top) vs. Leiden (bottom)")
 
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_0.png
+   :align: center
 
-.. code-block:: python
-
-   >>> import matplotlib.pyplot as plt
-   >>> colors = plt.cm.tab10.colors
-   >>>
-   >>> def plot_temporal_graph(TG, y_pred):
-   ...     pos = tx.layout(TG, layout="kamada_kawai")
-   ...     y_true = tx.get_node_attributes(TG, "community", index=False)
-   ...     temporal_node_color = [
-   ...         [colors[m % len(colors)] for m in s]
-   ...         for y in [y_true, y_pred]
-   ...         for s in y
-   ...     ]
-   ...     return tx.draw(
-   ...         [*TG, *TG], figsize=(6, 3.5), nrows=2, ncols=3,
-   ...         pos=[*pos, *pos], node_size=50, title=False,
-   ...         suptitle=f"Ground Truths (top) vs. Clustering Results (bottom)",
-   ...         temporal_node_color=temporal_node_color)
-   ...
-   >>> plot_temporal_graph(TG, y_pred)
-
-.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_13_0.png
+|
 
 .. note::
 
@@ -200,62 +185,93 @@ and GPU (NVIDIA) acceleration for three graph operators: ``'laplacian'`` (defaul
 .. code-block:: python
 
    >>> y_pred = tx.spectral_clustering(TG, k=3)  # operator="laplacian" (default)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_pred],
+   ...               suptitle="Ground truth (top) vs. Spectral clustering (bottom)")
 
-.. code-block:: python
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_1.png
+   :align: center
 
-   >>> plot_temporal_graph(TG, y_pred)
-
-.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_16_0.png
+|
 
 We see that even in this small temporal graph, spectral clustering of the Laplacian matrix yields
 a more consistent partitioning in comparison to Leiden optimization of multislice modularity.
 
 
-Static graph clustering
------------------------
+Static or snapshot-based clustering
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Both algorithms can also be used to cluster aggregated (static) graphs obtained from
-:func:`~networkx_temporal.classes.TemporalGraph.to_static`:
+:func:`~networkx_temporal.classes.TemporalGraph.to_static`, where the temporal network is flattened into a single
+representation.
+
+On this :func:`~networkx_temporal.generators.example_sbm_graph` generated with a
+:func:`~networkx_temporal.generators.dynamic_stochastic_block_model`, node affiliations change
+over time. For now, let's consider the last snapshot as ground truth:
 
 .. code-block:: python
 
    >>> G = TG.to_static()
-   >>> y_spectral = tx.spectral_clustering(G, k=3)
-   >>> y_leiden = tx.leiden_communities(G)
+   >>>
+   >>> y_last = tx.get_node_attributes(G, "community", index=False)
+   >>> y_leiden_G = tx.leiden_communities(G)
+   >>> y_spectral_G = tx.spectral_clustering(G, k=3)
+   >>>
+   >>> plot_static(G, [y_leiden_G, y_last, y_spectral_G],
+   ...             title=["Leiden, static", "Ground truth ($t$=last)", "Spectral, static"])
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_2.png
+   :align: center
+
+|
+
+Even if the obtained results fully agree among the two algorithms used (left/right),
+neither fully match the node affiliations in the last snapshot, due to the graph's evolving topology
+and community structure. Note that the choice of ground truth is here arbitrary.
+
+An alternative is to consider each snapshot individually. Let's compare the results for Leiden
+optimization of modularity:
 
 .. code-block:: python
 
-   >>> def plot_static_graph(G, y_spectral, y_leiden):
-   ...     pos = tx.layout(G, layout="kamada_kawai")
-   ...     y_true = tx.get_node_attributes(G, "community", index=False)
-   ...     node_color = [
-   ...         [colors[m % len(colors)] for m in y]
-   ...         for y in [y_true, y_spectral, y_leiden]
-   ...     ]
-   ...     # Draw ground truths (left) and clustering results (middle/right).
-   ...     return tx.draw(
-   ...         [G, G, G], figsize=(9, 3), pos=pos, node_size=70,
-   ...         title=["Ground Truths", "Spectral Clustering", "Leiden Communities"],
-   ...         temporal_node_color=node_color)
-   ...
-   >>> plot_static_graph(G, y_spectral, y_leiden)
+   >>> y_leiden_Gs = [tx.leiden_communities(G) for G in TG]
+   >>>
+   >>> plot_temporal(TG, [y_true, y_leiden_Gs],
+   ...               suptitle="Ground truth (top) vs. Leiden, static, per snapshot (bottom)")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_19_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_3.png
+   :align: center
 
-On this :func:`~networkx_temporal.generators.example_sbm_graph` generated with a
-:func:`~networkx_temporal.generators.dynamic_stochastic_block_model`, node affiliations change
-over time, so their assignments at the last time step are here considered as ground truth.
-Tracking community dynamics with static community detection methods therefore require running an
-algorithm on each snapshot and matching the obtained partitions with a post-processing step, which
-the optimization of time-aware metrics such as multislice modularity allow to avoid entirely.
+|
 
-Note that even if the obtained results fully agree among the two algorithms used (middle/right),
-neither fully match the ground truths (left) due to the graph's evolving topology and community
-structure, showcasing the importance of considering its temporal dimension for clustering tasks.
+We see that optimizing modularity on individual snapshots return misleading results.
+
+We already know the number of communities :math:`k`, so let's instead employ spectral clustering:
+
+.. code-block:: python
+
+   >>> y_spectral_Gs = [tx.spectral_clustering(G, k=3) for G in TG]
+   >>>
+   >>> plot_temporal(TG, [y_true, y_spectral_Gs],
+   ...               suptitle="Ground truth (top) vs. Spectral clustering, per snapshot (bottom)")
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_4.png
+   :align: center
+
+|
+
+In this particular graph, spectral clustering allows to faithfully recover the community structure
+of individual snapshots. Note, however, that the index (color) of each cluster can change over time.
+
+Although tracking community dynamics with static community detection methods is possible, it requires
+running an algorithm on each snapshot and matching the obtained partitions with a post-processing step.
+Instead, the optimization of time-aware metrics such as multislice modularity return same-index
+communities over time, allowing to avoid this step entirely and showcasing the importance of
+considering the graph's temporal dimension for clustering tasks.
 
 
 Supra-graph clustering
------------------------
+----------------------
 
 Alternatively, a supra-graph representation may also be used with Leiden, allowing for multi-GPU
 execution with the ``'cugraph'`` backend by loading it into a distributed cluster with
@@ -268,205 +284,273 @@ However, this approach is not as accurate and may return overly fragmented [4]_ 
    >>> G_supra = tx.from_scipy(adj)
    >>> print(G_supra)
 
-   MultiGraph with 37003 nodes and 30896 edges
+   MultiGraph with 224 nodes and 721 edges
 
 .. code-block:: python
 
    >>> y_supra = tx.leiden_communities(G_supra)
+   >>> y_supra = tx.map_to_offsets(TG, y_supra)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_supra],
+   ...               suptitle=f"Ground truth (top) vs. Leiden on supra-graph (bottom)")
 
-.. code-block:: python
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_5.png
+   :align: center
 
-   >>> def plot_supra_graph(TG, y_supra):
-   ...     pos = tx.layout(TG, layout="kamada_kawai")
-   ...     y_true = tx.get_node_attributes(TG, "community", index=False)
-   ...     y_pred = tx.map_to_offsets(TG, y_supra)
-   ...     temporal_node_color = [
-   ...         [colors[m % len(colors)] for m in s]
-   ...         for y in [y_true, y_pred]
-   ...         for s in y
-   ...     ]
-   ...     return tx.draw(
-   ...         [*TG, *TG], figsize=(6, 3.5), nrows=2, ncols=3,
-   ...         pos=[*pos, *pos], node_size=50, title=False,
-   ...         suptitle=f"Ground Truth (top) vs. Supra-graph Results (bottom)",
-   ...         temporal_node_color=temporal_node_color)
-   ...
-   >>> plot_supra_graph(TG, y_supra)
+|
 
 .. attention::
 
    This approach optimizes a global null model on the entire supra-graph, instead of per-slice null
    models, i.e., :func:`~networkx_temporal.algorithms.modularity` and not
    :func:`~networkx_temporal.algorithms.modularity_multislice`; see the
-   `next section <#compare-detection-accuracy>`_ for details.
+   `next section <#supra-graph-edge-reweighting>`__ for details.
 
-Instead of three communities, we see in this example that supra-graph optimization returns more clusters instead.
-Although `edge reweighting <#supra-graph-edge-reweighting>`_ allows to partially circumvent the issue,
-note that the number of nodes and edges in the supra-graph increases due to temporal node copies
-and edge couplings added to the supra-graph, which quickly becomes prohibite for networks with a
-large number of snapshots.
+We see in this example that supra-graph optimization returns more clusters than optimizing modularity
+on the temporal or static (aggregated/snapshot-wise) graph. Although
+`edge reweighting <#supra-graph-edge-reweighting>`__ allows to partially circumvent the issue,
+it is still not an optimal method.
+
+As before, let's now employ spectral clustering on the constructed supra-graph:
+
+.. code-block:: python
+
+   >>> y_supra = tx.spectral_clustering(G_supra, k=3)
+   >>> y_supra = tx.map_to_offsets(TG, y_supra)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_supra],
+   ...               suptitle=f"Ground truth (top) vs. Spectral on supra-graph (bottom)")
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_6.png
+   :align: center
+
+|
+
+We see no difference in the obtained clusters on the supra-adjacency matrix, so its leading
+eigenvectors obtained from decomposition did not change. In contrast to static graphs, here the
+cluster indices, represented as colors, were preserved over time, so no post-matching heuristics
+are needed, as evidenced by the green and blue communities when compared to the previous plot.
+
+.. note::
+
+   In supra-graph representations, the number of nodes and edges increases due to temporal node
+   copies and edge couplings, which quickly becomes prohibitive for networks with a large number
+   of snapshots.
 
 
-Compare runtimes
-================
+Compare detection runtimes
+--------------------------
 
 Overall, GPU implementations are significantly faster for large networks, but such advantage
 emerges only at scale due to kernel launch overheads and host-device (CPU to GPU) transfers.
 
-The :func:`~networkx_temporal.generators.pubmed_graph` is a relatively small network that
-allows an illustrative runtime comparison:
+Let's define a function that allows us to plot and compare device runtimes.
 
 .. code-block:: python
 
    >>> import timeit
-   >>> import matplotlib.pyplot as plt
+   >>> from statistics import median
    >>>
-   >>> TG = tx.pubmed_graph()
-   >>> graphs = {f"Temporal ($t$={len(TG)})": TG, "Static": TG.to_static()}
-   >>> devices = ["cpu", "gpu"]
+   >>> def plot_device_runtimes(TG, func, repeat=3, ax=None, legend=True, **kwargs):
+   ...     graphs = {f"Temporal": TG, "Static": TG.to_static()}
+   ...     devices = ["cpu", "gpu"]
+   ...     def bench(G, device):
+   ...         f = lambda: func(G, device=device, **kwargs)
+   ...         return median(timeit.repeat(f, number=1, repeat=repeat))
+   ...     runtimes = {device: [bench(G, device) for G in graphs.values()] for device in devices}
+   ...     labels = []
+   ...     for name, cpu, gpu in zip(graphs, runtimes["cpu"], runtimes["gpu"]):
+   ...         faster, ratio = ("GPU", cpu / gpu) if gpu < cpu else ("CPU", gpu / cpu)
+   ...         labels.append(f"{name}\n{faster} speedup: {ratio:.2f}x")
+   ...     if ax is None:
+   ...         _, ax = plt.subplots(figsize=(5, 3))
+   ...     plt.suptitle(str(TG), fontsize=11, y=1.02)
+   ...     width = 0.3
+   ...     for i, device in enumerate(devices):
+   ...         x = [j + (i - 0.5) * width for j in range(len(graphs))]
+   ...         bars = ax.bar(x, runtimes[device], width=width, label=device.upper())
+   ...         ax.bar_label(bars, fmt="%.3g s", padding=2)
+   ...     if legend:
+   ...         ax.legend(loc="upper left", bbox_to_anchor=(1, 1), frameon=False)
+   ...     params = ", ".join(f"{k}={v}" for k, v in kwargs.items())
+   ...     title = f"{func.__name__} ({params})" if params else func.__name__
+   ...     ax.set_title(title, fontsize=10)
+   ...     ax.set_xticks(range(len(graphs)), labels)
+   ...     ax.set_ylabel("Runtime (s)")
+   ...     ax.margins(y=0.15)
    >>>
-   >>> # Best of 5 runs per graph and device.
-   >>> runtimes = {
-   ...     device: [
-   ...         min(timeit.repeat(
-   ...             lambda: tx.leiden_communities(G, max_iter=2, device=device),
-   ...             number=1, repeat=5))
-   ...         for G in graphs.values()
-   ...     ]
-   ...     for device in devices
-   ... }
-   >>>
-   >>> fig, ax = plt.subplots(figsize=(5, 3))
-   >>> width = 0.4
-   >>> for i, device in enumerate(devices):
-   ...     x = [j + (i - 0.5) * width for j in range(len(graphs))]
-   ...     bars = ax.bar(x, runtimes[device], width=width, label=device.upper())
-   ...     ax.bar_label(bars, fmt="%.3g s", padding=2)
-   ...
-   >>> ax.set_xticks(range(len(graphs)), list(graphs))
-   >>> ax.set_yscale("log")
-   >>> ax.set_ylabel("Runtime (s, log scale)")
-   >>> ax.set_title("Leiden on PubMed (max_iter=2)")
-   >>> ax.margins(y=0.15)
-   >>> ax.legend(loc="upper left", bbox_to_anchor=(1, 1), frameon=False)
-   >>> plt.show()
+   >>> def compare_device_runtimes(TG):
+   ...     plot_device_runtimes(TG, tx.spectral_clustering, k=3, ax=axs[0], legend=False)
+   ...     plot_device_runtimes(TG, tx.leiden_communities, ax=axs[1])
 
-
-Compare detection accuracy
-==========================
-
-Let's now compare the clustering results of the different techniques shown above on the same
-example SBM graph, using the ground truth communities and Leiden algorithm as reference. We'll
-employ a fixed budget of 100 maximum iterations for all implementations, which is enough to reach
-convergence for both static and multislice modularity optimization, across CPU and GPU backends.
+Let's first evaluate the difference on the example SBM graph from before:
 
 .. code-block:: python
 
-   >>> max_iter = 100
+   >>> TG = tx.example_sbm_graph()
+   >>> compare_device_runtimes(TG)
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_7.png
+   :align: center
+
+|
+
+In this particular example, spectral clustering is faster than Leiden optimization, especially on
+CPU devices. No noticeable difference is observed in the Leiden runs, although the added cost for
+temporal graphs can already be noted. The same effect can be observed on a generated graph with the
+same model configuration, but 1000 nodes per community:
+
+.. code-block:: python
+
+   >>> block_matrix = tx.generate_block_matrix(3, 0.2, 0.01)
+   >>> community_vector = tx.generate_community_vector(1000, 3)
+   >>> transition_matrix = tx.generate_transition_matrix(3, 0.9)
    >>>
+   >>> TG = tx.dynamic_stochastic_block_model(
+   ...     block_matrix, community_vector, transition_matrix=transition_matrix, t=3, seed=0)
+   >>>
+   >>> compare_device_runtimes(TG)
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_8.png
+   :align: center
+
+|
+
+
+Real-world graph examples
+-------------------------
+
+We now repeat the comparison on two real-world datasets: CollegeMsg (1,899 nodes, 193 snapshots)
+and PubMed (19,717 nodes, 42 snapshots). Temporal runs operate on a supra-graph with one copy of a
+node for each snapshot it appears in, so their matrices are larger than those of the static graphs:
+
+.. code-block:: python
+
+   >>> TG = tx.collegemsg_graph().to_undirected()
+   >>> compare_device_runtimes(TG)
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_9.png
+   :align: center
+
+|
+
+On CollegeMsg, spectral clustering is faster on the CPU, by about 5x on the temporal graph (a
+supra-graph with 22,583 nodes) and 7.5x on the static graph (1,899 nodes). These sparse matrices are
+likely too small for GPU parallelism to repay the overhead of kernel launches and host-device
+transfers. The temporal dimension itself has a much larger cost: compared with the static graph,
+spectral clustering on the CPU is about 35x slower, and Leiden about 27x slower.
+
+The two Leiden bars are nearly equal in every example, but they do not compare devices:
+``leiden_communities`` currently does not forward ``device`` to its default backend, so both runs use
+the device selected by ``NX_GPU_AUTOCONFIG``.
+
+.. code-block:: python
+
+   >>> TG = tx.pubmed_graph().to_undirected()
+   >>> compare_device_runtimes(TG)
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_10.png
+   :align: center
+
+|
+
+PubMed reverses the spectral result for the temporal graph: on a supra-graph with 37,003 nodes, the
+runtime drops from 64.7 s on the CPU to 5.66 s on the GPU, an 11.4x speedup. The static graph (19,717
+nodes) is still 3.4x faster on the CPU, although it is only about half that size. Size alone does not
+predict the faster device, as graph structure likely also affects how quickly each eigensolver
+converges, so it is worth benchmarking on your own data. For Leiden, the temporal graph takes about
+twice as long as the static one.
+
+
+Compare detection accuracy
+--------------------------
+
+Let's now compare the clustering results of the different Leiden backends on
+the smaller SBM graph, using the ground truth communities as reference.
+
+.. code-block:: python
+
    >>> # Multislice modularity optimization ('cugraph' does not support temporal graphs).
    >>> TG = tx.example_sbm_graph()
-   >>> y_cpu_TG = tx.leiden_communities(TG, device="cpu", max_iter=max_iter)
-   >>> y_gpu_TG = tx.leiden_communities(TG, device="gpu", max_iter=max_iter)
-   >>> y_leidenalg_TG = tx.leiden_communities(TG, backend="leidenalg", n_iterations=max_iter)
+   >>> y_cpu_TG = tx.leiden_communities(TG, device="cpu")
+   >>> y_gpu_TG = tx.leiden_communities(TG, device="gpu")
+   >>> y_leidenalg_TG = tx.leiden_communities(TG, backend="leidenalg", n_iterations=-1)
    >>>
    >>> # Static modularity optimization.
    >>> G = TG.to_static()
-   >>> y_cpu_G = tx.leiden_communities(G, device="cpu", max_iter=max_iter)
-   >>> y_gpu_G = tx.leiden_communities(G, device="gpu", max_iter=max_iter)
-   >>> y_leidenalg_G = tx.leiden_communities(G, backend="leidenalg", n_iterations=max_iter)
-   >>> y_cugraph_G = tx.leiden_communities(G, backend="cugraph", max_level=max_iter)
+   >>> y_cpu_G = tx.leiden_communities(G, device="cpu")
+   >>> y_gpu_G = tx.leiden_communities(G, device="gpu")
+   >>> y_leidenalg_G = tx.leiden_communities(G, backend="leidenalg", n_iterations=-1)
+   >>> y_cugraph_G = tx.leiden_communities(G, backend="cugraph")
    >>>
    >>> # Build supra-graph connecting nodes across time slices (default interslice_weight=1.0).
    >>> adj, offsets = tx.to_supra_adjacency_matrix(TG, return_offsets=True)
    >>>
    >>> # Supra-graph (static) modularity optimization.
    >>> G_supra = tx.from_scipy(adj)
-   >>> y_gpu_G_supra = tx.leiden_communities(G_supra, device="gpu", max_iter=max_iter)
-   >>> y_gpu_G_supra = [y_gpu_G_supra[offsets[t]:offsets[t] + len(TG[t])]
-   ...                  for t in range(len(TG))]
-   >>> y_cugraph_G_supra = tx.leiden_communities(G_supra, backend="cugraph", max_level=max_iter)
-   >>> y_cugraph_G_supra = [y_cugraph_G_supra[offsets[t]:offsets[t] + len(TG[t])]
-   ...                      for t in range(len(TG))]
-
+   >>> y_supra = tx.leiden_communities(G_supra, device="cpu")
+   >>> y_supra = tx.map_to_offsets(TG, y_supra)
+   >>> y_supra_gpu = tx.leiden_communities(G_supra, device="gpu")
+   >>> y_supra_gpu = tx.map_to_offsets(TG, y_supra_gpu)
+   >>> y_supra_leidenalg = tx.leiden_communities(G_supra, backend="leidenalg", n_iterations=-1)
+   >>> y_supra_leidenalg = tx.map_to_offsets(TG, y_supra_leidenalg)
+   >>> y_supra_cugraph = tx.leiden_communities(G_supra, backend="cugraph")
+   >>> y_supra_cugraph = tx.map_to_offsets(TG, y_supra_cugraph)
 
 Let's first plot the results of Leiden optimizing
-:func:`~networkx_temporal.algorithms.modularity_multislice`
-on the temporal graph:
+:func:`~networkx_temporal.algorithms.modularity_multislice` on the temporal graph:
 
 .. code-block:: python
 
    >>> y_true_TG = tx.get_node_attributes(TG, "community", index=False)
-   >>> pos = tx.layout(TG, layout="kamada_kawai")
-   >>>
-   >>> temporal_node_color = [
-   ...     [colors[m % len(colors)] for m in s]
-   ...     for y in [y_true_TG, y_cpu_TG, y_gpu_TG, y_leidenalg_TG]
-   ...     for s in y
-   ... ]
    >>>
    >>> title = [
-   ...     "", "Ground Truths (Temporal)", "",
-   ...     "", "CPU", "",
-   ...     "", "GPU", "",
+   ...     "", "Ground truth (temporal)", "",
+   ...     "", "Default backend (CPU)", "",
+   ...     "", "Default backend (GPU)", "",
    ...     "", "leidenalg (CPU)", "",
    ... ]
    >>>
-   >>> tx.draw(
-   ...     [*TG, *TG, *TG, *TG], figsize=(6, 7.6), nrows=4, ncols=3,
-   ...     pos=[*pos, *pos, *pos, *pos], node_size=50, title=title,
-   ...     temporal_node_color=temporal_node_color)
-
-.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_40_0.png
+   >>> plot_temporal(TG, [y_true_TG, y_cpu_TG, y_gpu_TG, y_leidenalg_TG],
+   ...               title=title)
 
 Now let's visualize the results of Leiden optimizing
-:func:`~networkx_temporal.algorithms.modularity`
-on the aggregated (static) graph:
+:func:`~networkx_temporal.algorithms.modularity` on the aggregated (static) graph:
 
 .. code-block:: python
 
    >>> y_true_G = tx.get_node_attributes(G, "community", index=False)
-   >>> pos = tx.layout(G, layout="kamada_kawai")
    >>>
-   >>> node_color = [
-   ...     [colors[m % len(colors)] for m in y]
-   ...     for y in [y_true_G, y_cpu_G, y_gpu_G]
-   ... ]
+   >>> title = ["Ground truth (last)",
+   ...          "Default (CPU)",
+   ...          "Default (GPU)",
+   ...          "leidenalg (CPU)",
+   ...          "cugraph (GPU)"]
    >>>
-   >>> tx.draw(
-   ...     [G, G, G], figsize=(6, 2.5), pos=pos, node_size=50,
-   ...     title=["CPU", "Ground Truth (Static)", "GPU"],
-   ...     temporal_node_color=node_color)
+   >>> plot_static(G, [y_true_G, y_cpu_G, y_gpu_G, y_leidenalg_G, y_cugraph_G],
+   ...             title=title)
 
 For a comparison, let's also draw the results of
-:func:`~networkx_temporal.algorithms.modularity`
-optimization on the supra-graph:
+:func:`~networkx_temporal.algorithms.modularity` optimization on the supra-graph:
 
 .. code-block:: python
 
-   >>> pos = tx.layout(TG, layout="kamada_kawai")
-   >>>
-   >>> temporal_node_color = [
-   ...     [colors[m % len(colors)] for m in s]
-   ...     for y in [y_true_TG, y_gpu_G_supra, y_cugraph_G_supra]
-   ...     for s in y
-   ... ]
-   >>>
    >>> title = [
-   ...     "", "Ground Truths (Temporal)", "",
-   ...     "", "CPU (Supra)", "",
-   ...     "", "GPU (Supra)", "",
-   ...     "", "leidenalg (Supra)", "",
-   ...     "", "cuGraph (Supra)", "",
+   ...     "", "Ground truth (temporal)", "",
+   ...     "", "Default backend (CPU, supra-graph)", "",
+   ...     "", "Default backend (GPU, supra-graph)", "",
+   ...     "", "leidenalg (CPU, supra-graph)", "",
+   ...     "", "cugraph (GPU, supra-graph)", "",
    ... ]
    >>>
-   >>> tx.draw(
-   ...     [*TG, *TG, *TG, *TG, *TG], figsize=(6, 6), nrows=3, ncols=3,
-   ...     pos=[*pos, *pos, *pos, *pos, *pos], node_size=50, title=title,
-   ...     temporal_node_color=temporal_node_color)
+   >>> plot_temporal(TG, [y_true_TG, y_supra, y_supra_gpu,
+   ...                    y_supra_leidenalg, y_supra_cugraph], title=title)
 
-
-Overall...
+Overall, the comparisons show that the choice of graph representation and null model affects
+community detection more than the device used: CPU and GPU implementations of the multislice
+objective recover consistent temporal partitions, while GPU backends reduce runtime at scale and
+the supra-graph surrogate trades accuracy for speed. The following section explores the
+reweighting strategy that partially mitigates this trade-off.
 
 
 Supra-graph edge reweighting
@@ -490,27 +574,26 @@ across slices:
    >>> w = {(i, j): omega * v * 0.5 * (1 / row[i] + 1 / row[j]) for (i, j), v in raw.items()}
    >>>
    >>> # Build supra-graph connecting nodes across 'all' time slices.
-   >>> adj, offsets = tx.to_supra_adjacency_matrix(
-   ...     TG, interslice_couple="all", interslice_weights=w, return_offsets=True)
+   >>> adj = tx.to_supra_adjacency_matrix(
+   ...     TG, interslice_couple="all", interslice_weights=w)
    >>>
    >>> # Supra-graph (static) modularity optimization.
    >>> G_supra_ = tx.from_scipy(adj)
-   >>> y_gpu_G_supra_ = tx.leiden_communities(G_supra_, max_iter=max_iter, device="gpu")
-   >>> y_gpu_G_supra_ = [y_gpu_G_supra_[offsets[t]:offsets[t] + len(TG[t])]
-   ...                   for t in range(len(TG))]
+   >>> y_supra_ = tx.leiden_communities(G_supra_)
+   >>> y_supra_ = tx.map_to_offsets(TG, y_supra_)
    >>>
    >>> print(f"Graph:\n{G}\n",
-   ...       f"Supra-Graph:\n{G_supra}\n",
-   ...       f"Supra-Graph (Coupling All Slices):\n{G_supra_}", sep="\n")
+   ...       f"Supra-graph:\n{G_supra}\n",
+   ...       f"Supra-graph (coupling 'all' slices):\n{G_supra_}", sep="\n")
 
    Graph:
-   MultiGraph with 75 nodes and 589 edges
+   MultiGraph with 75 nodes and 620 edges
 
-   Supra-Graph:
-   MultiGraph with 225 nodes and 690 edges
+   Supra-graph:
+   MultiGraph with 224 nodes and 721 edges
 
-   Supra-Graph (Coupling All Slices):
-   MultiGraph with 225 nodes and 765 edges
+   Supra-graph (coupling 'all' slices):
+   MultiGraph with 224 nodes and 795 edges
 
 .. important::
 
@@ -519,7 +602,6 @@ across slices:
    practical for few snapshots but quickly grows prohibitive with :math:`T`,
    especially for sparse temporal graphs.
 
-
 As expected, the supra-graph with all-to-all couplings has more edges than the chain-coupled
 supra-graph (connecting nodes from :math:`t` to :math:`t+1` slices only). Let's now visualize and
 compare the results optimizing the global null model on both supra-graphs, with and without
@@ -527,24 +609,18 @@ all-to-all couplings:
 
 .. code-block:: python
 
-   >>> temporal_node_color = [
-   ...     [colors[m % len(colors)] for m in s]
-   ...     for y in [y_true_TG, y_gpu_G_supra, y_gpu_G_supra_]
-   ...     for s in y
-   ... ]
-   >>>
    >>> title = [
-   ...     "", "Ground Truths (Temporal)", "",
-   ...     "", "GPU (Supra)", "",
-   ...     "", "GPU (Supra, Coupling 'all' Slices, Reweighted)", "",
+   ...     "", "Ground truth (temporal)", "",
+   ...     "", "Leiden (supra-graph)", "",
+   ...     "", "Leiden (supra-graph, coupling 'all' slices, reweighted)", "",
    ... ]
    >>>
-   >>> tx.draw(
-   ...     [*TG, *TG, *TG], figsize=(6, 6), nrows=3, ncols=3,
-   ...     pos=[*pos, *pos, *pos], node_size=50, title=title,
-   ...     temporal_node_color=temporal_node_color)
+   >>> plot_temporal(TG, [y_true_TG, y_supra, y_supra_], title=title)
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_43_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_12.png
+   :align: center
+
+|
 
 Although results are still suboptimal, with 4 communities detected instead of 3 (bottom row),
 the supra-graph with all-to-all couplings yields a more approximate partitioning to the ground
@@ -558,6 +634,153 @@ do not inflate node degrees, yielding a more consistent node partitioning across
 This example highlights the advantages of temporal graph optimization over static supra-graph
 surrogates, which offer a faster but less accurate alternative over methods such as spectral
 or multislice modularity optimization for dynamic community detection in larger networks.
+
+
+Drawing graphs
+==============
+
+Both drawing renderers run their rendering stage on the CPU, but computing node positions can
+dominate the cost of plotting large graphs or many snapshots. NetworkX-Temporal delegates layout
+computation to NetworkX, which can dispatch supported layouts to NVIDIA GPUs through the
+`nx-cugraph <https://rapids.ai/nx-cugraph>`__ backend. GPU acceleration applies to layout
+computation only; support depends on the installed backend and on the layout algorithm, with
+`ForceAtlas2
+<https://networkx.org/documentation/stable/reference/generated/networkx.drawing.layout.forceatlas2_layout.html>`__
+currently available through `cuGraph <https://docs.nvidia.com/cugraph/latest/installation/getting_cugraph/>`__.
+
+The examples below use the same :func:`~networkx_temporal.generators.example_sbm_graph` defined
+earlier, coloring nodes by their ``community`` attribute and reusing a single layout across
+snapshots and renderers.
+
+
+Computing node positions
+------------------------
+
+After installing ``nx-cugraph`` on a Linux system with a CUDA-enabled NVIDIA GPU, select the
+``'cugraph'`` backend through ``layout_opts`` when calling
+:func:`~networkx_temporal.drawing.draw`, or set ``NX_CUGRAPH_AUTOCONFIG=True`` before importing
+NetworkX to dispatch supported calls automatically. For temporal graphs, computing a single
+layout on the aggregated static graph with :func:`~networkx_temporal.drawing.layout` avoids
+repeating the computation for each snapshot and keeps node positions consistent:
+
+.. code-block:: python
+
+   >>> import networkx as nx
+   >>>
+   >>> node_color = tx.get_node_attributes(TG, "community", index=False)
+   >>>
+   >>> # Use cuGraph when nx-cugraph is installed; otherwise fall back to NetworkX on CPU.
+   >>> layout_opts = {"seed": 0}
+   >>> if "cugraph" in nx.forceatlas2_layout.backends:
+   ...     layout_opts["backend"] = "cugraph"
+   >>>
+   >>> pos = tx.layout(TG.to_static(), layout="forceatlas2", **layout_opts)
+
+The same ``layout_opts`` can be passed directly to :func:`~networkx_temporal.drawing.draw` (or
+:func:`~networkx_temporal.drawing.draw_networkx` and
+:func:`~networkx_temporal.drawing.draw_datashader`) to compute a separate layout per snapshot.
+Note that ``NX_CUGRAPH_AUTOCONFIG`` configures the NetworkX ``nx-cugraph`` backend, whereas
+``NX_GPU_AUTOCONFIG=1`` selects GPU devices for supported NetworkX-Temporal algorithms.
+
+
+Rendering graphs
+----------------
+
+`Datashader <https://datashader.org/>`__ rasterizes nodes and edges into pixel grids on the CPU
+using Numba, and scales better to larger graphs due to pixel-based rendering. Passing
+``backend="datashader"`` selects it as renderer:
+
+.. code-block:: python
+
+   >>> fig = tx.draw(TG,
+   ...               backend="datashader",
+   ...               pos=pos,
+   ...               figsize=(6, 2),
+   ...               node_color="community",
+   ...               edge_opts={"edge_color": "tab:gray",
+   ...                          "alpha": 0.5,
+   ...                          "min_alpha": 0.05},
+   ...               suptitle="ForceAtlas2 layout")
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_13.png
+   :align: center
+
+
+The NetworkX renderer accepts the same set of arguments and is better suited for smaller graphs:
+
+.. code-block:: python
+
+   >>> fig = tx.draw(TG,
+   ...               pos=pos,
+   ...               figsize=(6, 2),
+   ...               node_opts={"node_size": 50},
+   ...               temporal_node_color=node_color,
+   ...               suptitle="ForceAtlas2 layout")
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_14.png
+   :align: center
+
+
+To accelerate
+large temporal graph drawings, compute node positions once on the GPU with ``nx-cugraph`` and pass
+the resulting ``pos`` to ``tx.draw(..., backend="datashader")``; the rendering stage then remains
+CPU-based while avoiding repeated layout computation. See the `Drawing with Datashader
+<drawing.html#drawing-with-datashader>`_ examples for attribute-based colors, edge bundling,
+large graphs, and labels.
+
+
+Compare drawing runtimes
+------------------------
+
+Layout computation can dominate drawing time, especially when repeated for each snapshot. GPU
+acceleration is most effective when the layout runs long enough to amortize graph conversion and
+host-device transfers, so larger graphs and repeated layouts benefit most. For small graphs like
+the example above, the CPU implementation can be faster. Reusing a single ``pos`` across snapshots
+and renderers, as shown here, avoids redundant computation.
+
+The example below compares the available ForceAtlas2 backends with :mod:`timeit`, including the
+``'cugraph'`` backend only when ``nx-cugraph`` is installed. As with the community detection
+benchmarks above, exact speedups depend on graph size, number of iterations, and GPU model:
+
+.. code-block:: python
+
+   >>> import timeit
+   >>> import matplotlib.pyplot as plt
+   >>>
+   >>> backends = ["networkx"]
+   >>> if "cugraph" in nx.forceatlas2_layout.backends:
+   ...     backends.append("cugraph")
+   >>>
+   >>> # Best of 3 runs per backend.
+   >>> runtimes = {
+   ...     backend: min(timeit.repeat(
+   ...         lambda: tx.layout(TG.to_static(), layout="forceatlas2",
+   ...                           seed=0, backend=backend),
+   ...         number=1, repeat=3))
+   ...     for backend in backends
+   ... }
+   >>>
+   >>> fig, ax = plt.subplots(figsize=(4, 3))
+   >>> bars = ax.bar(backends, [runtimes[b] for b in backends])
+   >>> ax.bar_label(bars, fmt="%.3g s", padding=2)
+   >>> ax.set_ylabel("Runtime (s)")
+   >>> ax.set_title("ForceAtlas2 layout on SBM graph")
+   >>> ax.margins(y=0.15)
+   >>> plt.show()
+
+
+Other useful examples
+---------------------
+
+- The `Drawing networks <drawing.html>`__ guide for renderer options, styling, labels, edge
+  bundling, and large-graph examples with both NetworkX and Datashader.
+- The `NetworkX backends <https://networkx.org/documentation/stable/reference/backends.html>`__
+  documentation and the `nx-cugraph <https://rapids.ai/nx-cugraph>`__ project for backend
+  installation, configuration, and supported functions.
+- The `Datashader networks guide <https://datashader.org/user_guide/Networks.html>`__ for
+  details on rasterization and edge bundling.
+
+.. -----
 
 .. seealso::
 
@@ -582,7 +805,3 @@ or multislice modularity optimization for dynamic community detection in larger 
    Dynamic Graph Clustering on GPU Architectures with cuGraph. The 6th
    workshop on Flexible Resource and Application Management on the Edge
    (FRAME), co-located with Euro-Par'26. Pisa, Italy, Aug. 24--28, 2026.
-
-.. [5] Blondel, V.D.; Guillaume, J.L.; Lambiotte, R.; Lefebvre, E. (2008). Fast unfolding of
-   communities in large networks. Journal of Statistical Mechanics: Theory and Experiment,
-   2008(10), P10008.

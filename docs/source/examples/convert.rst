@@ -164,7 +164,7 @@ with the :func:`~networkx_temporal.classes.TemporalGraph.to_static` method:
 
    >>> tx.draw(G, layout="kamada_kawai", labels=True, suptitle="Static Graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_23_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_0.png
    :align: center
 
 |
@@ -210,10 +210,10 @@ temporal graph with :func:`~networkx_temporal.classes.TemporalGraph.to_snapshots
    >>> STG = TG.to_snapshots()
    >>> STG
 
-   [<networkx.classes.graph.MultiDiGraph at 0x7fd9132420d0>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd913193710>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd912906d50>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd91290d350>]
+   [<networkx.classes.multidigraph.MultiDiGraph at 0x7fd9132420d0>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd913193710>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd912906d50>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd91290d350>]
 
 
 :const:`STG` → :const:`TG`
@@ -369,7 +369,7 @@ Let's draw the resulting graph with original nodes in red, copies in black, and 
    ...               connectionstyle="arc3,rad=0.25",
    ...               title="Unrolled Temporal Graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_39_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_1.png
    :align: center
 
 |
@@ -395,7 +395,7 @@ colored in green:
    ...               connectionstyle="arc3,rad=0.1",
    ...               title="Unrolled Temporal Graph ($\\delta=1$)")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_41_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_2.png
    :align: center
 
 |
@@ -428,7 +428,7 @@ the creation of temporal node copies and edge couplings. A comparison of the new
    ...     node_color=["#333" if UTG_persist.has_node(n) else "tab:green" for n in UTG_all.nodes()],
    ...     node_size=200, fig=fig, ax=2, title="node_copies='all'")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_43_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_3.png
    :align: center
 
 |
