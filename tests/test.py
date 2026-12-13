@@ -2,7 +2,9 @@
 
 import io
 import itertools
+import json
 import logging as log
+import pickle
 from argparse import ArgumentParser
 from collections import Counter
 from collections.abc import ItemsView, KeysView, ValuesView
@@ -17,21 +19,21 @@ import networkx as nx
 import networkx_temporal as tx
 import numpy as np
 import pandas as pd
-from networkx_temporal.generators.datasets import DATASETS
 from networkx_temporal.typing import Literal, TemporalGraph
-from networkx_temporal.readwrite.readwrite import READERS, WRITERS
-from networkx_temporal.utils.convert import FORMATS
+from networkx_temporal.readwrite.readwrite import _READERS, _WRITERS
+from networkx_temporal.utils.convert import _FORMATS
 
 from test_data import _COLLEGEMSG, _PUBMED, _SCHOOL, _TRAVIAN
+_DATASETS = ["collegemsg", "pubmed", "school", "travian"]
 
 # File formats with both a reader and a writer, from NetworkX or this package.
-FILE_FORMATS = sorted(
+_FILE_FORMATS = sorted(
     {f[6:] for f in dir(nx) if f.startswith("write_") and hasattr(nx, f"read_{f[6:]}")}
-    | (READERS.keys() & WRITERS.keys())
+    | (_READERS.keys() & _WRITERS.keys())
 )
 
-LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-LOG_LEVELS = Literal
+_LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+_LOG_LEVELS = Literal
 
 
 def _raises(func, error) -> bool:
@@ -43,6 +45,11 @@ def _raises(func, error) -> bool:
     return False
 
 
+def _unpack(ETG):
+    """ Returns events, node attributes and edge attributes of ``to_events`` results. """
+    return list(ETG), getattr(ETG, "node_attrs", None), getattr(ETG, "edge_attrs", None)
+
+
 def test_networkx_temporal(*args, **kwargs) -> None:
     log.info("test_networkx_temporal")
     test_dataset = kwargs.pop("test_dataset", [])
@@ -52,7 +59,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     if "all" in test_dataset:
         test_dataset = DATASETS
     if "all" in test_convert:
-        test_convert = FORMATS
+        test_convert = _FORMATS
 
     TG = test_temporal_graph()
     test_copy_graph(TG)
@@ -73,6 +80,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_generator_types()
     test_unrolled_graph()
     test_unrolled_delta()
+    test_leiden_backend()
     test_snap_attrs()
     test_draw_grid()
     test_degree_vectors()
@@ -80,17 +88,20 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_generators()
     test_events_multigraph()
     test_events_attrs()
+    test_events_attrs_alignment()
+    test_events_attrs_disk()
     test_slice_views()
     test_supra_adjacency_subgraph()
+    test_isolates()
 
     if test_dataset:
         for dataset in test_dataset:
-            assert dataset in DATASETS, f"Unsupported dataset: '{dataset}' not in {DATASETS}"
+            assert dataset in _DATASETS, f"Unsupported dataset: '{dataset}' not in {_DATASETS}"
             test_dataset_graph(dataset)
 
     if test_convert:
         for pkg in test_convert:
-            assert pkg in FORMATS, f"Unsupported package: '{pkg}' not in {FORMATS}"
+            assert pkg in _FORMATS, f"Unsupported package: '{pkg}' not in {_FORMATS}"
             test_convert_graph(TG, pkg)
 
     print("All tests passed!")
@@ -647,8 +658,8 @@ def test_iterable_types() -> None:
     assert TG.index_node("c", interval=(0, 2)) == [1]
     assert len(tx.generators.generate_degree_vector((3, 2), seed=0)) == 5
     assert len(tx.generators.generate_degree_vector(np.array([3, 2]), seed=0)) == 5
-    events, node_attrs = tx.to_events(TG, node_attrs=(k for k in ["x"]))
-    assert len(node_attrs) == len(events) == 2
+    events, node_attrs, _ = _unpack(tx.to_events(TG, node_attrs=(k for k in ["x"])))
+    assert len(node_attrs) == 3 and len(events) == 2  # Two snapshots, and `_name`.
     # Clustering coefficients as any mapping, either shared or one per snapshot.
     coef = MappingProxyType({n: 1.0 for n in "abc"})
     assert tx.brokering_centrality(TG, coef) == tx.brokering_centrality(TG, (coef, coef))
@@ -675,13 +686,14 @@ def test_iterable_types() -> None:
     assert _raises(lambda: tx.generators.generate_block_matrix(2, q={.1, .2}), TypeError)
 
     # False returns no attributes, and an empty list keeps the returned shape.
-    assert tx.to_events(TG, node_attrs=False, edge_attrs=False) == tx.to_events(TG)
-    assert tx.to_events(TG, node_attrs=False, edge_attrs="w")[1] == [1, 2]
-    events, node_attrs, edge_attrs = tx.to_events(TG, node_attrs=[], edge_attrs="w")
-    assert node_attrs == [{"a": {}, "b": {}}, {"b": {}, "c": {}}] and edge_attrs == [1, 2]
+    assert list(tx.to_events(TG, node_attrs=False, edge_attrs=False)) == list(tx.to_events(TG))
+    assert tx.to_events(TG, node_attrs=False, edge_attrs="w").edge_attrs == {"w": [1, 2]}
+    events, node_attrs, edge_attrs = _unpack(tx.to_events(TG, node_attrs=[], edge_attrs="w"))
+    assert node_attrs == {0: {"_index": [0, 1]}, 1: {"_index": [1, 2]}, "_name": ["a", "b", "c"]}
+    assert edge_attrs == {"w": [1, 2]}
     # A static graph is accepted as a single snapshot.
-    assert tx.to_events(TG[1], edge_attrs="w") == ([("b", "c", 0)], [2])
-    assert tx.to_events(nx.MultiGraph(TG[1]), edge_attrs="w") == ([("b", "c", 0)], [2])
+    for G in (TG[1], nx.MultiGraph(TG[1])):
+        assert _unpack(tx.to_events(G, edge_attrs="w")) == ([("b", "c", 0)], None, {"w": [2]})
 
 
 def test_block_matrix() -> None:
@@ -747,7 +759,6 @@ def test_generator_types() -> None:
 
 def test_unrolled_graph():
     log.info("testing_unrolled_graph...")
-    attrs = {"None": None, "False": False, "True": True}
 
     def canon(TG, strip):
         """ Snapshots as comparable structures (multigraph keys, undirected pairs unordered). """
@@ -763,14 +774,21 @@ def test_unrolled_graph():
             out.append((nodes, edges))
         return out
 
-    failures = []
-    total = 0
+    def times(UTG):
+        """ Time steps of each node in the unrolled graph. """
+        out = {}
+        for node in UTG:
+            n, t = node.rsplit("_", 1)
+            out.setdefault(n, set()).add(int(t))
+        return out
+
     for attrs in (None, False, True):
-        for directed, multigraph, delta, copies, couplings, via in itertools.product(
+        for directed, multigraph, delta, copies, couplings, method in itertools.product(
             (True, False), (True, False), (0, 1, 2, "dur"), (None, "fill", "persist", "all"),
             (True, False), ("time_ordered", "edges"),
         ):
-            total += 1
+            config = (f"attrs={attrs}, directed={directed}, multigraph={multigraph}, delta={delta},"
+                      f" copies={copies}, couplings={couplings}, method={method}")
             TG = tx.temporal_graph(t=5, directed=directed, multigraph=multigraph)
             # t=0: plain edge, isolated node, node with "_" in its label.
             TG[0].add_edge("a", "b", w=1, dur=1)
@@ -790,35 +808,91 @@ def test_unrolled_graph():
             # t=4: trailing empty snapshot.
             TG.index = ["s0", "s1", "s2", "s3", "s4"]
             UTG = TG.to_unrolled(delta=delta, node_copies=copies, edge_couplings=couplings,
-                                node_attrs=attrs, edge_attrs=attrs)
-            # if via == "graphml":
+                                 node_attrs=attrs, edge_attrs=attrs, method=method)
+
+            # Node copies added, compared to the unrolled graph without any.
+            expected = times(TG.to_unrolled(delta=delta, method=method))
+            horizon = len(TG) + (3 if delta == "dur" else delta)
+            if copies == "all":
+                expected = {n: set(range(horizon)) for n in TG.temporal_nodes()}
+            elif copies is not None:
+                expected = {
+                    n: set(range(min(ts), max(ts) + 1 if copies == "fill" else horizon))
+                    for n, ts in expected.items()}
+            assert times(UTG) == expected, f"node copies differ: {config}"
+            # Couplings link consecutive copies; self-loops with `delta` are kept if not multigraph.
+            n_couplings = sum(1 for *_, c in UTG.edges(data="utg_coupling") if c)
+            pairs = [(n, *p) for n, ts in expected.items()
+                     for p in zip(sorted(ts), sorted(ts)[1:])]
+            loop = ("a", 1, 1 + (1 if delta == "dur" else delta))
+            n_expected = len(pairs) - (loop in pairs and not multigraph) if couplings else 0
+            assert n_couplings == n_expected, f"couplings differ: {config}"
+
             buf = io.BytesIO()
             nx.write_graphml(UTG, buf)
             buf.seek(0)
-            UTG = nx.read_graphml(buf, force_multigraph=UTG.is_multigraph())
-            try:
-                RTG = tx.from_unrolled(UTG)
-            except Exception as e:
-                raise RuntimeError(f"test_unrolled_graph: failed to restore TG with attrs={attrs},"
-                                   f" directed={directed}, multigraph={multigraph}, delta={delta},"
-                                   f"copies={copies}, couplings={couplings}, via={via}") from e
-
-            assert len(RTG) == len(TG), "snapshot length differs"
-            assert list(RTG.index) == list(TG.index), "index differs"
-            assert RTG.is_directed() == TG.is_directed(), "directedness differs"
-            # NOTE: Unrolled graphs always return multigraphs.
-            # assert RTG.is_multigraph() == TG.is_multigraph(), "multigraphness differs"
+            UTG_file = nx.read_graphml(buf, force_multigraph=UTG.is_multigraph())
 
             strip = attrs is not True
-            for t, (a, b) in enumerate(zip(canon(TG, strip), canon(RTG, strip))):
-                assert a[0].keys() == b[0].keys(), f"t={t} nodes: {a[0].keys()} != {b[0].keys()}"
-                assert a[1].keys() == b[1].keys(), f"t={t} edges: {a[1].keys()} != {b[1].keys()}"
+            for via, UTG_ in (("memory", UTG), ("graphml", UTG_file)):
+                RTG = tx.from_unrolled(UTG_)
+                assert len(RTG) == len(TG), f"snapshot length differs: {config}, via={via}"
+                assert list(RTG.index) == list(TG.index), f"index differs: {config}, via={via}"
+                assert RTG.is_directed() == TG.is_directed(), f"directedness: {config}, via={via}"
+                # NOTE: Unrolled graphs always return multigraphs.
+                assert RTG.is_multigraph()
 
-        log.debug(f"attrs={attrs}: {total - len(failures)}/{total} configurations restored exactly")
-        for f in failures[:20]:
-            log.error(f[:6])
-            for p in (f[6] if isinstance(f[6], list) else [f[6]])[:4]:
-                log.debug("   ", p)
+                for t, (a, b) in enumerate(zip(canon(TG, strip), canon(RTG, strip))):
+                    nodes, edges = a
+                    if method == "edges":
+                        # Nodes without copies at their time step are only restored from edges.
+                        linked = {n for pair, *_ in edges for n in pair}
+                        nodes = {n: d if f"{n}_{t}" in UTG else {} for n, d in nodes.items()
+                                 if f"{n}_{t}" in UTG or n in linked}
+                    assert nodes == b[0], f"t={t} nodes: {nodes} != {b[0]} ({config}, via={via})"
+                    assert edges == b[1], f"t={t} edges: {edges} != {b[1]} ({config}, via={via})"
+
+    # Node copies are added in between snapshots only, or to all future ones.
+    TG = tx.temporal_graph(t=5)
+    TG[0].add_edge("a", "b")
+    TG[2].add_edge("a", "c")
+    assert times(TG.to_unrolled(node_copies="fill")) == {"a": {0, 1, 2}, "b": {0}, "c": {2}}
+    assert times(TG.to_unrolled(node_copies="persist")) == {
+        "a": {0, 1, 2, 3, 4}, "b": {0, 1, 2, 3, 4}, "c": {2, 3, 4}}
+
+    # Node indices as any iterable, with unique labels for all nodes.
+    for node_index in (["a", "b", "c"], ("a", "b", "c"), np.array(["a", "b", "c"])):
+        UTG = TG.to_unrolled(node_index=node_index)
+        assert dict(UTG.nodes(data="utg_node_index")) == {"a_0": 0, "b_0": 1, "a_2": 0, "c_2": 2}
+    for node_index in (["a", "b"], ["a", "a", "b", "c"], [1, "1", "a", "b", "c"]):
+        assert _raises(lambda: TG.to_unrolled(node_index=node_index), ValueError)
+
+
+def test_leiden_backend() -> None:
+    log.info("test_leiden_backend")
+    # Temporal graphs are rejected before importing cuGraph, which supports only static graphs.
+    TG = tx.example_sbm_graph()
+    assert _raises(lambda: tx.leiden_communities(TG, backend="cugraph"), ValueError)
+    # Edge weights are considered by `leidenalg`: strong edges pair nodes in the cycle differently.
+    G = nx.cycle_graph(4)
+    nx.set_edge_attributes(G, {(0, 1): 10, (1, 2): 1, (2, 3): 10, (0, 3): 1}, "weight")
+    nx.set_edge_attributes(G, {(0, 1): 1, (1, 2): 10, (2, 3): 1, (0, 3): 10}, "w")
+    for graph in (G, tx.from_snapshots([G, G])):
+        for kwargs, pairs in (({}, [0, 0, 1, 1]), ({"weight": "w"}, [0, 1, 1, 0])):
+            y = tx.leiden_communities(graph, backend="leidenalg", seed=0, **kwargs)
+            for y in (y if graph is not G else [y]):
+                assert [c == y[0] for c in y] == [c == 0 for c in pairs]
+    # Missing weights are equal to 1, and `None` ignores them.
+    del G[0][1]["weight"], G[2][3]["weight"]
+    G[1][2]["weight"] = G[0][3]["weight"] = 10
+    y = tx.leiden_communities(G, backend="leidenalg", seed=0)
+    assert y[0] == y[3] != y[1] == y[2]
+    H = G.copy()
+    for *_, data in H.edges(data=True):
+        data.clear()
+    for seed in range(5):
+        assert (tx.leiden_communities(G, backend="leidenalg", seed=seed, weight=None)
+                == tx.leiden_communities(H, backend="leidenalg", seed=seed))
 
 
 def test_unrolled_delta() -> None:
@@ -851,14 +925,48 @@ def test_unrolled_delta() -> None:
     UTG = tx.to_unrolled(TG_, delta=1, node_copies="all")
     assert UTG.order() == 4 * (3 + 1) and UTG.size() == 4 * 3 + 2 * 5
     assert nx.shortest_path(UTG, "A_0", "B_3") == ["A_0", "A_1", "D_2", "B_3"]
+    # Only nodes linked by edges are added with `method='edges'`, and undirected edges once.
+    UTG = tx.to_unrolled(TG, delta=1, method="edges", node_attrs=True)
+    assert sorted(UTG) == ["a_0", "a_3", "b_1", "c_2"]
+    assert sorted(n for n, c in UTG.nodes(data="utg_copy") if c) == ["a_3"]
+    assert edges(UTG) == [("a_0", "b_1"), ("b_1", "c_2"), ("c_2", "a_3")]
+    assert edges(UTG, coupling=True) == [("a_0", "a_3")]
+    UTG = tx.to_unrolled(TG.to_undirected(), delta=1, method="edges")
+    assert sorted(UTG) == ["a_0", "a_3", "b_1", "c_2"] and len(edges(UTG)) == 3
+    TG_ = tx.temporal_graph(t=1)
+    TG_[0].add_edge("a", "b")
+    TG_[0].add_nodes_from([("a", {"x": 1}), "i"])  # Isolated node not added, attributes kept.
+    UTG = tx.to_unrolled(TG_, method="edges", node_attrs=True)
+    assert dict(UTG.nodes(data=True)) == {"a_0": {"x": 1}, "b_0": {}}
+    assert _raises(lambda: tx.to_unrolled(TG, method="other"), ValueError)
     # Unrolled graphs map edges back to their original snapshots, for any `delta`.
-    for directed in (True, False):
+    for directed, method in itertools.product((True, False), ("time_ordered", "edges")):
         TG_ = TG.to_directed() if directed else TG.to_undirected()
         edge = tuple if directed else frozenset  # Undirected edges in either order.
         for delta in (0, 1, 2, "d"):
-            UTG = tx.to_unrolled(TG_, delta=delta)
+            UTG = tx.to_unrolled(TG_, delta=delta, method=method)
             assert [{edge(e) for e in G.edges()} for G in tx.from_unrolled(UTG)] == [
                 {edge(e) for e in G.edges()} for G in TG_]
+    # Graphs unrolled up to v1.4.5 are restored from edges, without couplings or node copies.
+    for delta in (0, 1):
+        UTG = nx.MultiDiGraph(name="UnrolledTemporalGraph")
+        UTG.add_edges_from([("a_0", f"b_{delta}"), ("b_1", f"c_{1 + delta}")])
+        UTG.add_edges_from([("a_0", "a_1"), ("b_0", "b_1"), ("c_0", "c_1")], coupling=True)
+        file = BytesIO(tx.write_graph(UTG, format="graphml"))
+        for UTG_ in (UTG, tx.read_graph(file, format="graphml", force_multigraph=True)[0]):
+            assert [(sorted(G), list(G.edges())) for G in tx.from_unrolled(UTG_)] == [
+                (["a", "b"], [("a", "b")]), (["b", "c"], [("b", "c")])]
+    # Files without graph attributes (GEXF) are not taken as such, keeping isolated nodes.
+    TG_ = tx.temporal_graph(t=2, directed=True)
+    TG_[0].add_edge("a", "b", coupling=True)
+    TG_[1].add_edge("b", "c")
+    TG_[1].add_node("i")
+    for couplings in (True, False):
+        UTG = tx.to_unrolled(TG_, edge_couplings=couplings, edge_attrs=True)
+        UTG = tx.read_graph(BytesIO(tx.write_graph(UTG, format="gexf")), format="gexf")[0]
+        assert "utg_snapshots" not in UTG.graph
+        assert [(sorted(G), list(G.edges())) for G in tx.from_unrolled(UTG)] == [
+            (["a", "b"], [("a", "b")]), (["b", "c", "i"], [("b", "c")])]
     # Edges are mapped from their earlier node, as undirected edges come in either order.
     UTG = nx.MultiGraph([("a_0", "b_1"), ("c_0", "b_1"), ("b_1", "d_2")])
     assert list(UTG.edges())[1] == ("b_1", "c_0")
@@ -1066,18 +1174,186 @@ def test_events_attrs() -> None:
 
     ETG = [("a", "b", 0), ("b", "a", 1), ("a", "c", 1)]
     # Node attributes are set per snapshot.
-    TG = tx.from_events(ETG, node_attrs=[{"a": {"x": x}} for x in (0, 1, 1)])
+    TG = tx.from_events(ETG, node_attrs={0: {"a": {"x": 0}}, 1: {"a": {"x": 1}}})
     assert [G.nodes["a"]["x"] for G in TG] == [0, 1]
     # Node attributes are shared across views.
-    node_attrs = [{"a": {"x": x}} for x in (0, 1, 1)]
+    node_attrs = {0: {"a": {"x": 0}}, 1: {"a": {"x": 1}}}
     assert _raises(lambda: tx.from_events(ETG, as_view=True, node_attrs=node_attrs), ValueError)
     # Edge attributes are kept for reversed node pairs.
     for directed in (False, True):
         TG = tx.from_events(ETG, directed=directed, edge_attrs=[{"w": w} for w in (0, 1, 2)])
         assert [sorted(w for _, _, w in G.edges(data="w")) for G in TG] == [[0], [1, 2]]
+    # Edge attributes are set on every snapshot an event spans.
     ETG = [("a", "b", 0, 1.0), ("b", "a", 1, 0.0)]
     TG = tx.from_events(ETG, edge_attrs=[{"w": w} for w in (0, 1)])
-    assert [sorted(w for _, _, w in G.edges(data="w", default=-1)) for G in TG] == [[0], [-1, 1]]
+    assert [sorted(w for _, _, w in G.edges(data="w")) for G in TG] == [[0], [0, 1]]
+
+
+def test_events_attrs_alignment() -> None:
+    log.info("test_events_attrs_alignment")
+    # Edge attributes stay aligned with events when multigraph keys are not contiguous.
+    G = nx.MultiGraph()
+    for w in "abc":
+        G.add_edge(0, 1, w=w)
+    G.add_edge(1, 2, w="d")
+    G.remove_edge(0, 1, key=1)
+    assert _unpack(tx.to_events(G, edge_attrs="w")) == (
+        [(0, 1, 0), (0, 1, 0), (1, 2, 0)], None, {"w": ["a", "c", "d"]})
+
+    # Deletion events have no edge attributes, nor those of nodes removed along with the edge.
+    TG = tx.temporal_graph(t=2)
+    TG[0].add_edge("a", "b", w=1)
+    TG[0].add_edge("b", "c", w=2)
+    TG[1].add_edge("a", "b", w=3)
+    for t, G in enumerate(TG):
+        for n in G:
+            G.nodes[n]["x"] = f"{n}{t}"
+    events, node_attrs, edge_attrs = _unpack(tx.to_events(TG, delta=int, node_attrs="x", edge_attrs="w"))
+    assert events[-1] == ("b", "c", 1, -1) and edge_attrs["w"][-1] is None
+    assert node_attrs == {0: {"x": ["a0", "b0", "c0"], "_index": [0, 1, 2]},
+                          1: {"x": ["a1", "b1"], "_index": [0, 1]}, "_name": list("abc")}
+    # The same graph is reconstructed, also from a dictionary.
+    for attrs in ("x", ["x"], True):
+        events, node_attrs, _ = _unpack(tx.to_events(TG, delta=int, node_attrs=attrs))
+        for node_attrs_ in (node_attrs, dict(node_attrs)):
+            TG_ = tx.from_events(events, node_attrs=node_attrs_)
+            assert [dict(G.nodes(data="x")) for G in TG_] == [dict(G.nodes(data="x")) for G in TG]
+
+    # All attributes are returned as copies.
+    _, node_attrs, edge_attrs = _unpack(tx.to_events(TG, node_attrs=True, edge_attrs=True))
+    node_attrs[0]["x"][0], edge_attrs["w"][0] = None, None
+    assert TG[0].nodes["a"]["x"] == "a0" and TG[0].edges["a", "b", 0]["w"] == 1
+
+    # Node attributes per snapshot: isolates kept, times without edges skipped with a warning.
+    TG = tx.temporal_graph(t=3, multigraph=False)
+    TG[0].add_edge("a", "b")
+    TG[0].add_node("i")
+    TG[2].add_edge("b", "c")
+    for t, G in enumerate(TG):
+        for n in G:
+            G.nodes[n]["x"] = t
+    events, node_attrs, _ = _unpack(tx.to_events(TG, node_attrs="x"))
+    assert node_attrs == {0: {"x": [0, 0, 0], "_index": [0, 1, 2]}, 1: {"x": [], "_index": []},
+                          2: {"x": [2, 2], "_index": [1, 3]}, "_name": ["a", "b", "i", "c"]}
+    events, node_attrs, _ = _unpack(tx.to_events(TG, node_attrs=["x"]))
+    TG_ = tx.from_events(events, multigraph=False, node_attrs=node_attrs)
+    assert [dict(G.nodes(data="x")) for G in TG_] == [{"a": 0, "b": 0, "i": 0}, {"b": 2, "c": 2}]
+    TG[1].add_node("j", x=1)
+    events, node_attrs, _ = _unpack(tx.to_events(TG, node_attrs=["x"]))
+    with catch_warnings(record=True) as warnings:
+        simplefilter("always")
+        tx.from_events(events, multigraph=False, node_attrs=node_attrs)
+    assert len(warnings) == 0
+
+
+def test_events_attrs_disk() -> None:
+    log.info("test_events_attrs_disk")
+
+    def snapshots(TG):
+        return [(dict(G.nodes(data=True)), sorted(G.edges())) for G in TG]
+
+    for nodes in (("a", "b", "c", "i"), (1, 2, 3, 4)):
+        a, b, c, i = nodes
+        TG = tx.temporal_graph(t=4)
+        for t, G in enumerate(TG):
+            G.add_edge(a, b)
+            G.add_nodes_from([(a, {"x": t}), (b, {"y": [t]})])
+        TG[0].add_edge(b, c)
+        TG[1].add_node(i, x="isolate")
+
+        for delta in (None, int, float):
+            events, node_attrs, _ = _unpack(tx.to_events(TG, delta=delta, node_attrs=True))
+            # JSON, with one row per snapshot and node.
+            events_, rows = json.loads(json.dumps([events, list(node_attrs.items())]))
+            from_json = dict(rows)
+            # Restored exactly, with isolates and trailing snapshots without edge changes.
+            for attrs in (node_attrs, dict(node_attrs), from_json,
+                          pickle.loads(pickle.dumps(node_attrs))):
+                assert snapshots(tx.from_events(events_, node_attrs=attrs)) == snapshots(TG)
+            # Formats that would change the graph are not accepted.
+            values = list(node_attrs.values())
+            for attrs in (
+                list(node_attrs), values, list(node_attrs.items()),
+                [dict(node_attrs[t]) for t in range(4)], (ns for ns in node_attrs.values()), dict(enumerate("abcd")), str(node_attrs), True, [],
+                json.loads(json.dumps(dict(node_attrs))),  # Times as strings.
+            ):
+                assert _raises(lambda: tx.from_events(events, node_attrs=attrs), TypeError)
+            if a == 1:  # Nodes as strings.
+                attrs = {**node_attrs, "_name": [str(n) for n in node_attrs["_name"]]}
+                assert _raises(lambda: tx.from_events(events, node_attrs=attrs), TypeError)
+
+    # A single event, whose edge lasts up to the last snapshot with node attributes.
+    assert len(tx.from_events([("a", "b", 0, 1)])) == 1
+    assert len(tx.from_events([("a", "b", 0, 1)], node_attrs={2: {"a": {"x": 1}}})) == 3
+
+    # Events and node attributes from generators.
+    ETG = tx.generators.dynamic_sbm(
+        tx.generate_block_matrix(2, .5, .1), [0] * 5 + [1] * 5, t=3, as_events=True, seed=0)
+    E, X = list(ETG), ETG.node_attrs
+    assert repr(ETG) == "TemporalEvents(%d events, node_attrs=True, edge_attrs=False)" % len(E)
+    assert snapshots(tx.from_events(ETG)) == snapshots(tx.from_events(E, node_attrs=X))
+    assert _raises(lambda: tx.from_events(E, node_attrs=E), TypeError)
+
+    # Events with optional attributes; edge attributes need one element per event.
+    ETG = tx.classes.TemporalEvents([("a", "b", 0)], {0: {"a": {"x": 1}}}, {"w": [5]})
+    assert _unpack(ETG) == ([("a", "b", 0)], {0: {"a": {"x": 1}}}, {"w": [5]})
+    assert _unpack(tx.classes.TemporalEvents([("a", "b", 0)]))[1:] == (None, None)
+    G = tx.from_events(ETG)[0]
+    assert G.nodes["a"] == {"x": 1} and list(G.edges(data="w")) == [("a", "b", 5)]
+    # Explicit arguments take precedence over those of the object.
+    assert tx.from_events(ETG, edge_attrs=[{"w": 1}])[0].edges["a", "b", 0]["w"] == 1
+    # Behaves as a list of events.
+    ev = [("a", "b", 0), ("b", "c", 1)]
+    ETG = tx.classes.TemporalEvents(ev)
+    assert list(ETG) == ETG == ev and len(ETG) == 2 and ETG[1] == ("b", "c", 1)
+    assert type(ETG[:1]) is list
+    assert pickle.loads(pickle.dumps(ETG)).node_attrs is None
+    # Requested attributes are kept, even if empty.
+    empty = tx.to_events(tx.temporal_graph(t=2), node_attrs=True, edge_attrs=True)
+    assert repr(empty) == "TemporalEvents(0 events, node_attrs=True, edge_attrs=True)"
+    assert _raises(lambda: tx.classes.TemporalEvents([("a", "b", 0)], edge_attrs=[]), ValueError)
+    assert _raises(lambda: tx.classes.TemporalEvents([("a", "b", 0)], edge_attrs={"w": []}), ValueError)
+    # Edge attributes need one value per event, as a list or in columns, instead of dropping events.
+    ev = [("a", "b", 0), ("b", "c", 1)]
+    for edge_attrs in ([{"w": 1}], [{"w": 1}] * 3, {"w": [1]}, {"w": [1, 2, 3]}):
+        assert _raises(lambda: tx.from_events(ev, edge_attrs=edge_attrs), ValueError)
+    assert tx.from_events(ev, edge_attrs=({"w": 1}, {"w": 2}))[1].size() == 1
+    # Positions in `_index` need the nodes in `_name`.
+    assert _raises(lambda: tx.from_events([("a", "b", 0)], node_attrs={0: {"_index": [0]}}), TypeError)
+    assert tx.from_events([("a", "b", 0)], node_attrs={0: {"x": [1], "_index": [1]}, "_name": ["a", "b"]}
+                          )[0].nodes["b"] == {"x": 1}
+    # Edge attributes in columns are restored, without those an event lacks.
+    TG = tx.temporal_graph(t=2)
+    TG[0].add_edge("a", "b", w=1)
+    TG[1].add_edge("a", "b", w=2, z="x")
+    ETG = tx.to_events(TG, edge_attrs=True)
+    assert ETG.edge_attrs == {"w": [1, 2], "z": [None, "x"]}
+    TG_ = tx.from_events(ETG)
+    assert [[(d.get("w"), d.get("z")) for *_, d in G.edges(data=True)] for G in TG_] == [
+        [(1, None)], [(2, "x")]]
+    # Events only are returned as a list, unless attributes are requested.
+    TG = tx.temporal_graph(t=2)
+    TG[0].add_edge("a", "b", w=1)
+    assert type(tx.to_events(TG)) is list
+    assert tx.to_events(TG, node_attrs=True).node_attrs == {
+        0: {"_index": [0, 1]}, 1: {"_index": []}, "_name": ["a", "b"]}
+    assert tx.to_events(TG, edge_attrs="w").node_attrs is None
+    # Isolates are kept with `isolates=True`, also without node attributes.
+    TG = TG.copy()
+    TG[0].add_node("i")
+    ETG = tx.to_events(TG, isolates=True)
+    assert list(ETG) == [("a", "b", 0)] and ETG.node_attrs == {
+        0: {"_index": [0, 1, 2]}, 1: {"_index": []}, "_name": ["a", "b", "i"]}
+    assert [sorted(G) for G in tx.from_events(ETG)] == [["a", "b", "i"]]
+    assert [sorted(G) for G in tx.from_events(tx.to_events(TG))] == [["a", "b"]]
+    assert tx.to_events(TG, isolates=True, edge_attrs="w").edge_attrs == {"w": [1]}
+    # Generated events without isolates match the generated graph.
+    B, z = tx.generate_block_matrix(2, .15, .02), [0] * 15 + [1] * 15
+    for kw in ({}, {"isolates": False}):
+        TG = tx.generators.dynamic_sbm(B, z, t=3, seed=0, **kw)
+        ETG = tx.generators.dynamic_sbm(B, z, t=3, seed=0, as_events=True, **kw)
+        assert [dict(G.nodes(data="community")) for G in tx.from_events(ETG)
+                ] == [dict(G.nodes(data="community")) for G in TG]
 
 
 def test_slice_views() -> None:
@@ -1110,12 +1386,29 @@ def test_supra_adjacency_subgraph() -> None:
     log.info("test_supra_adjacency_subgraph")
     TG = tx.generators.example_sbm_graph()
     TG = TG.subgraph([0, 1, 2, 12]).copy()
-    TG.remove_nodes_from(tx.isolates(TG))
+    TG.remove_nodes_from(list(tx.isolates(TG)))
     assert TG.order(copies=False) == 4
     assert TG.size(copies=True) == 4
     assert tx.to_supra_adjacency_matrix(TG).sum() == 14
     assert tx.to_supra_adjacency_matrix(TG, interslice_couple="first").sum() == 16
     assert tx.to_supra_adjacency_matrix(TG, interslice_couple="all").sum() == 18
+
+
+def test_isolates() -> None:
+    log.info("test_isolates")
+    TG = tx.temporal_graph(3, multigraph=False)
+    TG[0].add_edge(1, 2)
+    TG[1].add_nodes_from([5, 9])
+    TG[2].add_edge(5, 6)
+    TG[2].add_node(9)
+    assert [sorted(n) for n in tx.isolates(TG)] == [[], [5, 9], [9]]
+    assert [sorted(n) for n in TG.isolates()] == [[], [5, 9], [9]]
+    assert sorted(tx.isolates(TG, "any")) == [5, 9]
+    assert sorted(tx.isolates(TG, any)) == [5, 9]
+    assert list(tx.isolates(TG, "all")) == [9]
+    assert list(tx.isolates(TG[1])) == [5, 9]
+    assert list(tx.isolates(tx.temporal_graph(0), "all")) == []
+    assert _raises(lambda: list(tx.isolates(TG, "some")), ValueError)
 
 
 def test_dataset_graph(dataset) -> None:
@@ -1161,20 +1454,20 @@ if __name__ == "__main__":
                         help="Set the logging level.")
 
     parser.add_argument("--convert",
-                        choices=["all"] + FORMATS,
+                        choices=["all"] + _FORMATS,
                         default=["igraph"],
                         dest="test_convert",
                         help="Perform tests for the specified packages.",
                         nargs="+")
 
     parser.add_argument("--format",
-                        choices=FILE_FORMATS,
+                        choices=_FILE_FORMATS,
                         default="graphml",
                         dest="test_format",
                         help="File format to write and read graphs with.")
 
     parser.add_argument("--dataset",
-                        choices=["all"] + DATASETS,
+                        choices=["all"] + _DATASETS,
                         default=["collegemsg"],
                         dest="test_dataset",
                         help="Perform tests for the specified datasets.",
@@ -1184,6 +1477,6 @@ if __name__ == "__main__":
     log_level = args.__dict__.pop("log_level")
 
     if log_level is not None:
-        log.basicConfig(format=LOG_FORMAT, level=getattr(log, log_level.upper()))
+        log.basicConfig(format=_LOG_FORMAT, level=getattr(log, log_level.upper()))
 
     test_networkx_temporal(**vars(args))

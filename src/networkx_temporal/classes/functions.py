@@ -170,7 +170,7 @@ def compose_all(
 def create_empty_copy(
     graph: Union[TemporalGraph, StaticGraph],
 ) -> Union[TemporalGraph, StaticGraph]:
-    """ Returns a copy of the input graph structure without edge data.
+    """ Returns a copy of ``graph`` without edge data.
 
     :param object graph: :class:`~networkx_temporal.classes.TemporalGraph`
         or static NetworkX graph object.

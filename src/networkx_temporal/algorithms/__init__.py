@@ -55,7 +55,7 @@ acceleration is enabled by default:
     True
 
 A compatible device and the required libraries must be installed for GPU acceleration to work.
-See the `GPU acceleration <../examples/gpu.html#accelerating-temporal-graph-algorithms>`_ page
+See the `GPU acceleration <../examples/gpu.html#accelerating-temporal-graph-algorithms>`__ page
 for installation instructions, examples of usage, and result comparisons.
 
 .. rubric:: Functions

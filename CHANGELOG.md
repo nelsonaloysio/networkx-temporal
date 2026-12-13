@@ -13,7 +13,7 @@
 
 ### Added
 - Argument `name` to `add_snapshot`; label-based index support to `pop`.
-- Argument `method` in `to_unrolled`; defaults to `'time-ordered'` (Kim & Anderson, 2012).
+- Argument `method` in `to_unrolled`; defaults to `'time_ordered'` (Kim & Anderson, 2012).
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
 - Backend `datashader` to `drawing` module; recommended for larger networks.
 - Backend `cugraph` to `drawing.layout` submodule; supported/tested only with `force_atlas2`.
@@ -60,7 +60,8 @@
 - Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
 - Type checks accept subclasses and NumPy numbers; wrong types raise `TypeError`, not `ValueError`.
 - Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
-- Set `as_view=False` as slicing default; iterates snapshot edges in O(E_t) instead of O(E).
+- Set `as_view=False` as `slice` default to iterate snapshot edges in O(E_t), before O(E); pass
+  `as_view=True` for the previous read-only views sharing node attributes with the original graph.
 - Speed up slicing with `as_view=False`: snapshots are now built directly from their edge lists.
 - Unrolled graph follow paper definition from Kim & Anderson (2012); unrolled graph attributes
   use `utg_` (e.g., `utg_coupling, utg_delta`);

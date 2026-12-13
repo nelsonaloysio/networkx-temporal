@@ -313,7 +313,6 @@ def draw_datashader(
 
     if pos is None:
         layout = _layout_func(layout or "random")
-        print(layout)
     else:
         if layout is not None:
             raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")

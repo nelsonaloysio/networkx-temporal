@@ -14,8 +14,9 @@ Community detection
    <https://github.com/nelsonaloysio/networkx-temporal/blob/main/notebook/networkx-temporal-04-community.ipynb>`__.
 
 
-Community detection is a fundamental task in network analysis. This simple example demonstrates how
-a network's temporal dynamics can benefit the detection of its mesoscale structures.
+Community detection is a fundamental task in network analysis. These simple examples demonstrate how
+a network's temporal dynamics can benefit the detection of its mesoscale structures, first for
+communities that remain fixed over time, and then for nodes that switch among communities.
 
 
 Generate graph
@@ -23,8 +24,8 @@ Generate graph
 
 As a toy graph, let's use the simplest `Stochastic Block Model
 <https://networkx.org/documentation/stable/reference/generated/networkx.generators.community.stochastic_block_model.html>`__
-to generate 4 snapshots, in which each of the 5 clusters of 5
-nodes each continuously mix over time (decreasing assortativity):
+to generate 4 snapshots, in which the 5 clusters of 5
+nodes each present decreasing levels of assortativity (grow less densely connected):
 
 .. code-block:: python
 
@@ -70,7 +71,7 @@ Let's plot the graphs, with colors representing communities and within-community
    ...         node_color=node_color, edge_color=(0, 0, 0, .3),
    ...         suptitle="Ground truths")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_6_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_0.png
    :align: center
 
 |
@@ -80,8 +81,10 @@ assortativity. Let's try to retrieve the ground truths using a simple community 
 
 .. seealso::
 
-   The :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`
-   function for graphs with time-evolving communities.
+   The `Evolving communities <#evolving-communities>`__ section and the
+   :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`
+   function for graphs where nodes may transition communities
+   over time following Markovian dynamics.
 
 
 Modularity optimization
@@ -120,7 +123,7 @@ fails to retrieve the true communities (ground truths) in the network:
    ...         connectionstyle="arc3,rad=0.1",
    ...         suptitle="Modularity optimization on static graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_10_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_1.png
    :align: center
 
 Running the same algorithm separately on each of the generated snapshots retrieves the correct
@@ -146,9 +149,9 @@ colors) are not fixed over snapshots, which makes it harder to track their mesos
    ...              for t, G in enumerate(TG)
    ...          ],
    ...          connectionstyle="arc3,rad=0.1",
-   ...          suptitle="Modularity optimization on graph snapshots")
+   ...          suptitle="Modularity optimization on each graph snapshot")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_12_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_2.png
    :align: center
 
 |
@@ -186,7 +189,7 @@ their mesoscale structures [3]_. This example uses the same algorithm as before:
    ...         connectionstyle="arc3,rad=0.1",
    ...         suptitle="Modularity optimization on multislice graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_14_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_3.png
    :align: center
 
 |
@@ -194,6 +197,7 @@ their mesoscale structures [3]_. This example uses the same algorithm as before:
 Simply considering the network's temporal dimension allows modularity optimization to correctly
 retrieve the ground truths in the network, while maintaining the community indices fixed over
 time.
+
 
 Evaluating community structures
 ===============================
@@ -277,7 +281,7 @@ node :math:`d`:
    ... ])
    >>> tx.draw(TG, labels=True, layout="spring", node_color=list("rrr0ggg"))
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_22_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_4.png
    :align: center
 
 |
@@ -330,10 +334,237 @@ This illustrates how algorithms that consider both mixed and dynamic community a
 more fitting choices to graphs in which nodes are not restricted to a single community,
 including greedy optimization approaches, such as those using modularity as a quality function.
 
+
+Evolving communities
+====================
+
+The communities above remain fixed while growing less assortative over time. Let's now consider the case where nodes transition communities over time, on a small synthetic
+:func:`~networkx_temporal.generators.example_sbm_graph`:
+
+.. code-block:: python
+
+   >>> TG = tx.example_sbm_graph()
+   >>> print(TG)
+
+   TemporalMultiGraph (t=3) with 75 nodes and 620 edges
+
+The number of nodes in each community changes over time, confirming dynamic node assignments:
+
+.. code-block:: python
+
+   >>> from collections import Counter
+   >>>
+   >>> y_true = tx.get_node_attributes(TG, "community", index=False)
+   >>>
+   >>> for t, labels in enumerate(y_true):
+   ...     print(f"t={t}: {dict(Counter(labels))}")
+
+   t=0: {0: 25, 1: 24, 2: 25}
+   t=1: {0: 27, 2: 25, 1: 23}
+   t=2: {0: 26, 1: 25, 2: 24}
+
+A static graph can only assign a single community to each node, so it does not capture these
+changes. Let's first define an auxiliary function to plot and compare clusters over time, with one
+row per partitioning:
+
+.. code-block:: python
+
+   >>> def plot_temporal(TG, labels, titles):
+   ...     node_color = [
+   ...         [colors[c % len(colors)] for c in s]
+   ...         for y in labels for s in y
+   ...     ]
+   ...     return tx.draw(
+   ...         TG.snapshots() * len(labels),
+   ...         figsize=(2*len(TG), 2*len(labels)), nrows=len(labels), ncols=len(TG),
+   ...         layout="kamada_kawai", node_size=30, temporal_node_color=node_color,
+   ...         title=[f"{title}, $t$={t}" for title in titles for t in range(len(TG))])
+
+
+.. hint::
+
+   Both :func:`~networkx_temporal.algorithms.leiden_communities` and
+   :func:`~networkx_temporal.algorithms.spectral_clustering` functions seen next expose a
+   ``device='gpu'`` parameter to run algorithms with `GPU acceleration <gpu.html>`__
+   on supported devices.
+
+Leiden communities
+------------------
+
+If a temporal graph is provided, :func:`~networkx_temporal.algorithms.leiden_communities` connects
+node copies with inter-slice couplings and optimizes multislice modularity [3]_, as seen before.
+Let's compare the ground truths to the clusters detected by two of its available backends:
+
+.. code-block:: python
+
+   >>> import leidenalg as la
+   >>>
+   >>> y_leiden = tx.leiden_communities(TG, seed=0)
+   >>> y_leidenalg = tx.leiden_communities(
+   ...     TG, backend="leidenalg", partition_type=la.RBConfigurationVertexPartition,
+   ...     n_iterations=-1, seed=0)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_leiden, y_leidenalg],
+   ...               titles=["Ground truth", "Default", "leidenalg"])
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_5.png
+   :align: center
+
+|
+
+Both backends recover nearly all node assignments, including those that change over time, while
+keeping community indices fixed, avoiding post-processing optimization and label matching steps.
+
+.. attention::
+
+   The ``'leidenalg'`` backend optimizes ``ModularityVertexPartition`` by default, which normalizes
+   modularity by the number of edges in each snapshot, but not the weight of inter-slice couplings.
+   Couplings then prevail, and nodes do not switch communities over time. Set ``partition_type`` as
+   above to have both in the same scale.
+
+.. note::
+
+   If ``backend`` is unset, the parallelized
+   :func:`~networkx_temporal.algorithms.leiden_communities_temporal` implementation is used.
+   Alternatives include `leidenalg <https://leidenalg.readthedocs.io/>`__ (sequential, CPU only)
+   and `cuGraph <https://docs.nvidia.com/cugraph/latest/>`__ (static graphs, NVIDIA GPUs only).
+
+
+Spectral clustering
+-------------------
+
+Spectral clustering [5]_ is an alternative to greedy optimization if :math:`k` is known. The :func:`~networkx_temporal.algorithms.spectral_clustering`
+function supports the graph operators: ``'laplacian'`` (default), ``'bethe_hessian'``, and
+``'modularity'``.
+
+.. code-block:: python
+
+   >>> y_spectral = tx.spectral_clustering(TG, k=3, seed=0)  # operator="laplacian" (default)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_spectral],
+   ...               titles=["Ground truth", "Spectral"])
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_6.png
+   :align: center
+
+|
+
+.. note::
+
+   For a spectral estimation of the total communities :math:`k`, see
+   :func:`~networkx_temporal.algorithms.spectral_clustering_bethe_hessian`.
+
+On this graph, both algorithms return the same partitioning, up to the index (color) of each
+cluster. Let's see what happens if each snapshot is considered individually instead:
+
+.. code-block:: python
+
+   >>> y_snapshots = [tx.spectral_clustering(G, k=3, seed=t) for t, G in enumerate(TG)]
+   >>>
+   >>> plot_temporal(TG, [y_true, y_snapshots],
+   ...               titles=["Ground truth", "Per snapshot"])
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_7.png
+   :align: center
+
+|
+
+Most nodes are still correctly grouped in each snapshot, but the index of each cluster is not fixed
+over time. Tracking communities would then require matching the obtained partitions in a
+post-processing step, which is avoided by considering the graph's temporal dimension.
+
+
+Supra-graph clustering
+======================
+
+A temporal graph may also be represented as a single static graph, or supra-graph [6]_, with one copy
+of a node for each snapshot it appears in, and edges coupling copies of the same node. This allows to
+employ algorithms that only support static graphs:
+
+.. code-block:: python
+
+   >>> adj = tx.to_supra_adjacency_matrix(TG)
+   >>> G_supra = tx.from_scipy(adj)
+   >>> print(G_supra)
+
+   MultiGraph with 224 nodes and 721 edges
+
+The :func:`~networkx_temporal.utils.map_to_offsets` function maps the results back to snapshots:
+
+.. code-block:: python
+
+   >>> y_supra = tx.leiden_communities(G_supra, seed=0)
+   >>> y_supra = tx.map_to_offsets(TG, y_supra)
+   >>>
+   >>> plot_temporal(TG, [y_true, y_supra],
+   ...               titles=["Ground truth", "Supra-graph"])
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-04-community_8.png
+   :align: center
+
+|
+
+We see that optimizing modularity on the supra-graph returns overly fragmented partitions, with
+6 communities detected instead of 3. This is not the case for spectral clustering, which returns the
+same partitioning for both the temporal graph and its supra-graph.
+
+.. attention::
+
+   This approach optimizes a global null model on the entire supra-graph, instead of per-slice null
+   models, i.e., :func:`~networkx_temporal.algorithms.modularity` and not
+   :func:`~networkx_temporal.algorithms.modularity_multislice`, which shifts the
+   partition results.
+
+.. note::
+
+   In supra-graph representations, the number of nodes and edges increases due to temporal node
+   copies and edge couplings, which quickly becomes prohibitive for networks with a large number
+   of snapshots.
+
+
+Inter-slice coupling strength
+-----------------------------
+
+The weight :math:`\omega` of inter-slice couplings, set with ``interslice_weight``, controls how
+strongly node copies are tied over time and may have a significant effect on the results.
+Let's compare the number of communities detected on the
+supra-graph and on the temporal graph for different values:
+
+.. code-block:: python
+
+   >>> for omega in (0.5, 1.0, 2.0, 4.0):
+   ...     adj = tx.to_supra_adjacency_matrix(TG, interslice_weight=omega)
+   ...     y_supra = tx.leiden_communities(tx.from_scipy(adj), seed=0)
+   ...     y_multislice = tx.leiden_communities(TG, interslice_weight=omega, seed=0)
+   ...     print(f"omega={omega}: supra-graph={len(set(y_supra))}, "
+   ...           f"multislice={len(set(sum(y_multislice, [])))}")
+
+   omega=0.5: supra-graph=9, multislice=3
+   omega=1.0: supra-graph=6, multislice=3
+   omega=2.0: supra-graph=4, multislice=3
+   omega=4.0: supra-graph=9, multislice=3
+
+On the supra-graph, weak couplings split communities over time, while strong couplings inflate node
+degrees under the global null model and fragment them within snapshots. Under the per-slice null
+model, couplings carry no null term, so the number of communities remains the same. Supra-graph
+optimization therefore serves only as a proxy for dynamic community detection.
+
+GPU acceleration
+================
+
+Both :func:`~networkx_temporal.algorithms.leiden_communities` and
+:func:`~networkx_temporal.algorithms.spectral_clustering` can optionally run on GPUs by passing
+``device='gpu'``, which may reduce computation times for large temporal graphs.
+
 .. seealso::
 
-   The `GPU acceleration <gpu.html>`__ section for more community detection examples, including
-   spectral clustering, modularity optimization, and GPU-accelerated algorithm implementations.
+   The `GPU acceleration <gpu.html>`__ guide for installation requirements, supported devices, and
+   runtime comparisons.
+
+.. seealso::
+
+   The `Drawing graphs <drawing.html>`__ page for examples with
+   NetworkX and Datashader for temporal graphs.
 
 -----
 
@@ -351,3 +582,13 @@ including greedy optimization approaches, such as those using modularity as a qu
 
 .. [4] Kannan, R., Vempala, S., & Vetta, A. (2004). On clusterings: Good, bad and spectral.
    Journal of the ACM (JACM), 51(3), 497--515.
+
+.. [5] A. Ng, M. Jordan, and Y. Weiss (2001). On spectral clustering: Analysis and an algorithm.
+   In: Dietterich, T., Becker, S., Ghahramani, Z. (eds.) Advances in Neural Information
+   Processing Systems, 14. MIT Press.
+
+.. [6] Passos, N.A.R.A.; Carlini, E.; Trani, S. (2026). Accelerating
+   Dynamic Graph Clustering on GPU Architectures with cuGraph. The 6th
+   workshop on Flexible Resource and Application Management on the Edge
+   (FRAME), co-located with Euro-Par'26. Pisa, Italy, Aug. 24--28, 2026.
+   `arXiv:2608.03695 <https://arxiv.org/abs/2608.03695>`__

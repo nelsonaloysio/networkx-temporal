@@ -164,7 +164,7 @@ with the :func:`~networkx_temporal.classes.TemporalGraph.to_static` method:
 
    >>> tx.draw(G, layout="kamada_kawai", labels=True, suptitle="Static Graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_23_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_0.png
    :align: center
 
 |
@@ -210,10 +210,10 @@ temporal graph with :func:`~networkx_temporal.classes.TemporalGraph.to_snapshots
    >>> STG = TG.to_snapshots()
    >>> STG
 
-   [<networkx.classes.graph.MultiDiGraph at 0x7fd9132420d0>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd913193710>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd912906d50>,
-    <networkx.classes.graph.MultiDiGraph at 0x7fd91290d350>]
+   [<networkx.classes.multidigraph.MultiDiGraph at 0x7fd9132420d0>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd913193710>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd912906d50>,
+    <networkx.classes.multidigraph.MultiDiGraph at 0x7fd91290d350>]
 
 
 :const:`STG` → :const:`TG`
@@ -258,22 +258,14 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_events`:
 .. code-block:: python
 
    >>> ETG = TG.to_events()  # delta=None
-   >>> ETG
+   >>> len(ETG)
 
-   [('a', 'b', 0),
-    ('c', 'b', 0),
-    ('c', 'b', 1),
-    ('a', 'c', 2),
-    ('d', 'c', 2),
-    ('d', 'e', 2),
-    ('f', 'e', 3),
-    ('f', 'a', 3),
-    ('f', 'b', 3)]
+   9
 
 .. code-block:: python
 
    >>> ETG = TG.to_events(delta=int)
-   >>> ETG
+   >>> list(ETG)
 
    [('a', 'b', 0, 1),
     ('c', 'b', 0, 1),
@@ -292,7 +284,7 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_events`:
 .. code-block:: python
 
    >>> ETG = TG.to_events(delta=float)
-   >>> ETG
+   >>> list(ETG)
 
    [('a', 'b', 0, 0.0),
     ('c', 'b', 0, 1.0),
@@ -303,17 +295,26 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_events`:
     ('f', 'a', 3, 0.0),
     ('f', 'b', 3, 0.0)]
 
+The events are returned as a list. To preserve node and edge attributes from the temporal graph
+as well, use ``node_attrs`` and ``edge_attrs``, which return a
+:class:`~networkx_temporal.classes.TemporalEvents` instead: a list of events, with ``node_attrs``
+as columns per snapshot, ``{t: {name: [values], '_index': [ids]}, '_name': [nodes]}``, and
+``edge_attrs`` as columns, ``{name: [values]}``, with one value per event:
+
+.. code-block:: python
+
+   >>> ETG = TG.to_events(node_attrs=True, edge_attrs=True)
+   >>> ETG
+
 
 :const:`ETG` → :const:`TG`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Node and edge attributes are not preserved when transforming a graph to a sequence of events,
-but topological information is retained, allowing to reconstruct its snapshots with
-:func:`~networkx_temporal.transform.from_events`:
+The returned object is a multigraph by default, with node and edge attributes preserved:
 
 .. code-block:: python
 
-   >>> TG = tx.from_events(ETG, directed=True, multigraph=True)
+   >>> TG = tx.from_events(ETG, directed=True)  # multigraph=True
    >>> print(TG)
 
    TemporalMultiDiGraph (t=4) with 6 nodes and 9 edges
@@ -340,7 +341,7 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_unrolled`:
 
 .. code-block:: python
 
-   >>> UTG = TG.to_unrolled(edge_couplings=True)
+   >>> UTG = TG.to_unrolled()  # edge_couplings=True (default)
    >>> print(UTG)
 
    MultiDiGraph named 'UnrolledTemporalGraph' with 13 nodes and 16 edges
@@ -369,15 +370,14 @@ Let's draw the resulting graph with original nodes in red, copies in black, and 
    ...               connectionstyle="arc3,rad=0.25",
    ...               title="Unrolled Temporal Graph")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_39_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_1.png
    :align: center
 
 |
 
-By default, edges connect nodes in the same snapshot, e.g., from :math:`u_t` to :math:`v_t`.
-To create edges that connect nodes across time, e.g., from :math:`u_t` to
-:math:`v_{t+\delta}`, pass the ``delta`` parameter to the function
-with the desired graph- or edge-level attribute, e.g., ``delta='duration'``,
+Nodes in an edge are by default represented in the same snapshot, e.g., from :math:`u_t`
+to :math:`v_t`. The ``delta`` parameter allows to create edges connecting nodes across time, e.g.,
+from :math:`u_t` to :math:`v_{t+\delta}`, considering a graph- or edge-level attribute, ``delta='duration'``,
 or time difference, e.g., ``delta=1``.
 
 In the following plot with ``delta=1``, nodes that were not present in ``UTG`` graph are
@@ -395,7 +395,27 @@ colored in green:
    ...               connectionstyle="arc3,rad=0.1",
    ...               title="Unrolled Temporal Graph ($\\delta=1$)")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_41_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_2.png
+   :align: center
+
+|
+
+By default, all nodes are added at the time step of their snapshots, as in [1]_. To add only
+the nodes linked by edges (as in 1.4.5), :math:`u_t` and :math:`v_{t+\delta}`, pass ``method='edges'``:
+
+.. code-block:: python
+
+   >>> UTG_delta_ = TG.to_unrolled(method="edges", delta=1)
+   >>>
+   >>> node_color = [
+   ...     "#333" if UTG.has_node(n) else "tab:blue" for n in UTG_delta_.nodes()]
+   >>>
+   >>> draw_unrolled(UTG_delta_,
+   ...               node_color=node_color,
+   ...               connectionstyle="arc3,rad=0.1",
+   ...               title="Unrolled Temporal Graph (method='edges', $\\delta=1$)")
+
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_3.png
    :align: center
 
 |
@@ -428,7 +448,7 @@ the creation of temporal node copies and edge couplings. A comparison of the new
    ...     node_color=["#333" if UTG_persist.has_node(n) else "tab:green" for n in UTG_all.nodes()],
    ...     node_size=200, fig=fig, ax=2, title="node_copies='all'")
 
-.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_43_0.png
+.. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_4.png
    :align: center
 
 |

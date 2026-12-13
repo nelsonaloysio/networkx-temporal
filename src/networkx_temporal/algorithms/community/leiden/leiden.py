@@ -22,7 +22,7 @@ def leiden_communities(
     backend: Optional[_BACKEND] = "networkx_temporal",
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
-    """ Leiden algorithm [1]_ for community detection.
+    """ Leiden algorithm for community detection. [1]_
     By default optimizes
     :func:`~networkx_temporal.algorithms.modularity_multislice` if ``graph`` is a
     :class:`~networkx_temporal.classes.TemporalGraph` object, or
@@ -256,6 +256,6 @@ def _leiden_multislice_gpu(graph: Union[TemporalGraph, StaticGraph], **kwargs):
     """ Parallelized multislice Leiden algorithm on GPU.\n\n:meta private:
     """
     warn("The `leiden_multislice_gpu` function is deprecated in favor of  `leiden_communities"
-         "(..., backend='cupy', device='gpu')` and will be removed in a future release.",
+         "(..., device='gpu')` and will be removed in a future release.",
          DeprecationWarning, stacklevel=2)
     return leiden_communities_temporal(graph, **{**kwargs, "device": "gpu"})

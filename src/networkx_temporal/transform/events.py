@@ -210,9 +210,9 @@ def to_events(
     edge_attrs: Optional[Union[str, list, bool]] = None,
     isolates: bool = False,
 ) -> Union[list, "TemporalEvents"]:
-    """ Returns edge-level events as a list of tuples, or as a
-    :class:`~networkx_temporal.classes.TemporalEvents` with ``node_attrs`` and ``edge_attrs``
-    attributes if either is set. Iterating over it and ``len()`` refer to events only.
+    """ Returns a :class:`~networkx_temporal.classes.TemporalEvents` list.
+    Stores events as 3-tuples or 4-tuples of elements, ``node_attrs``, and ``edge_attrs`` if
+    either is set. Returned object can be iterated over or made into a ``list``.
 
     - **3-tuples** (:math:`u, v, t`), where elements are the source node, target node, and time
       attribute;
@@ -221,23 +221,14 @@ def to_events(
       integer for edge addition (``1``) or deletion (``-1``) event, or a float defining the
       duration of the interaction (zero for a single snapshot).
 
-    .. attention::
-
-        As events are edge-based, node isolates without self-loops are not part of events.
-        Set ``isolates=True`` (or ``node_attrs``) to return the nodes of each snapshot, with their
-        attributes, which :func:`~networkx_temporal.transform.from_events` restores.
-
-        With ``delta``, events only occur when edges change, so changes of edge attributes
-        alone are not represented: an edge keeps the attributes of its latest event. In
-        multigraphs, parallel edges between the same nodes are matched between snapshots by
-        their order. With ``delta='int'``, trailing snapshots without changes have no events,
-        and are only restored if ``node_attrs`` are passed.
+    Set ``isolates=True`` (or ``node_attrs``) to return the nodes of each snapshot, including
+    attributes.
 
     .. rubric:: Example
 
     Events and their attributes can be saved to disk as JSON, along with the graph type, and
     read back with :func:`~networkx_temporal.transform.from_events`. Node attributes are
-    saved once per snapshot, as columns with one value per node, isolates included:
+    saved once per snapshot, isolates included:
 
     .. code-block:: python
 
@@ -260,12 +251,8 @@ def to_events(
         >>> TG = tx.from_events(data["events"], data["directed"], data["multigraph"],
         ...                     node_attrs=dict(data["node_attrs"]), edge_attrs=data["edge_attrs"])
 
-    Node attributes are saved as ``[t, columns]`` pairs rather than as a dictionary, as JSON
-    keys are always strings, which would turn integer times into strings. Nodes
-    and attribute values must be JSON types (strings, numbers, booleans, None, lists or
-    dictionaries; tuples are read back as lists). For large graphs, events may also be saved
-    as tables, e.g., with :mod:`pandas`:
-    ``pd.DataFrame(events, columns=["u", "v", "t"]).to_parquet("events.parquet")``.
+    Node attributes are saved as ``[t, columns]`` pairs rather than as a dictionary, as JSON keys
+    are always strings. Nodes and attribute values must be valid JSON types in this example.
 
     :param TemporalGraph TG: Temporal graph object.
     :param delta: Defines which additional parameter :math:`\\delta` should be returned.

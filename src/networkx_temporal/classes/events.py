@@ -3,7 +3,7 @@ from typing import Optional
 
 
 class TemporalEvents(list):
-    """ List of edge-level events, with optional node and edge attributes.
+    """ List of edge-level events with optional attributes.
 
     Behaves as a list of events: iterating, ``len()``, indexing and comparing refer to the events
     only. Slicing or concatenating returns a plain list, without attributes.

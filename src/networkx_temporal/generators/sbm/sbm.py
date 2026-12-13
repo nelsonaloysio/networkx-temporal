@@ -16,6 +16,7 @@ def stochastic_block_model(
     create_using: Optional[StaticGraph] = None,
     distribution: _DISTRIBUTION = "poisson",
     as_events: bool = False,
+    sparse: Optional[bool] = None,
     seed: Optional[int] = None,
 ) -> StaticGraph:
     """ Generates a stochastic block model graph.
@@ -134,8 +135,7 @@ def stochastic_block_model(
         Requires a directed graph; if set, ``directed`` defaults to ``True``.
     :param directed: Whether edges are directed. Defaults to ``False``, or to ``True`` if
         ``d_out`` is set.
-    :param multigraph: Allows parallel edges. Defaults to ``True`` for Poisson and ``False``
-        for Bernoulli, which never yields parallel edges.
+    :param multigraph: Allows parallel edges. Defaults to ``True``.
     :param isolates: Allows isolated nodes (without any connections). Default is ``True``.
         If ``False``, isolates are removed from the graph; remaining nodes keep their
         indices, matching positions in ``z`` and ``d``.
@@ -163,6 +163,7 @@ def stochastic_block_model(
         create_using=create_using,
         distribution=distribution,
         as_events=as_events,
+        sparse=sparse,
         seed=seed,
     )
     return result if as_events else result[0]
