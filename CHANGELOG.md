@@ -12,12 +12,15 @@
 ## \[X.Y.Z\] - DD-MM-YYYY
 
 ### Added
+- Argument `name` to `add_snapshot`; label-based index support to `pop`.
+- Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
 - Backend `datashader` to `drawing` module; recommended for larger networks.
 - New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
 - Parallelized Leiden on CPU and GPU with `leiden_communities_temporal` (NumPy/SciPy and CuPy).
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
 
 ### Changed
+- Argument `delta` from `to_unrolled` accepts edge-level attribute keys.
 - Automatic device selection based on `NX_GPU_AUTOCONFIG` for adjacency matrix transformations.
 - Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
@@ -25,6 +28,7 @@
 - Function `centralization` raises `ZeroDivisionError` if `scalar` is zero.
 - Function `community_matrix_from_vector` takes a single vector (was `*vectors`).
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
+- Function `from_unrolled` restores graphs from `to_unrolled` (also from files) as multigraphs.
 - Function `generate_degree_vector` accepts a size of zero (returns `[]`), checks `alpha > 1`.
 - Function `is_frozen{_graph}` no longer raises exception if input is not a static/temporal graph.
 - Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
@@ -48,9 +52,12 @@
 - Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
 - Set `as_view=False` as slicing default; iterates snapshot edges in O(E_t) instead of O(E).
 - Speed up slicing with `as_view=False`: snapshots are now built directly from their edge lists.
+- Unrolled graph follow paper definition from Kim & Anderson (2012); unrolled graph attributes
+  use `utg_` (e.g., `utg_coupling, utg_delta`);
 
 ### Deprecated
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
+- Parameter `delta` in `from_unrolled` deprecated and without effect; not needed to restore data.
 - Parameter `gamma` from `modularity_spectral` deprecated for `resolution` (submodule convention).
 - Parameter `sparse` from `modularity` deprecated, always builds SciPy matrix if `spectral=True`.
 
@@ -62,12 +69,14 @@
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
+- Function `from_unrolled` returning wrong time steps and dropping empty snapshots.
 - Function `generate_community_matrix` dropping columns of trailing empty communities.
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `to_snap` failing for non-string nodes and node attributes.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
+- Function `to_unrolled` losing self-loops in simple graphs.
 - Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Index out of sync after `insert`, `pop`, or `remove_snapshot`.
