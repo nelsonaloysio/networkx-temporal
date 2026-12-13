@@ -124,19 +124,27 @@ def write_graph(
     name = osp.basename((TG.name if is_temporal_graph(TG) else None) or name or "snapshot")
     ext = _get_format_ext(frmt)
 
+    # Index labels are added to file names, escaping characters not allowed in paths.
+    labels = [
+        label.replace("%", "%25").replace("/", "%2F").replace("\\", "%5C")
+        if isinstance(label, str) else None
+        for label in (TG.index if is_temporal_graph(TG) else [None])
+    ]
+
     with zipfile.ZipFile(file, "w",
                          compression=compression,
                          compresslevel=compresslevel,
                          allowZip64=allowZip64) as zf:
 
         for t, G in enumerate(TG):
-            filename = f"{name}{f'_{t}' if len(TG) > 1 else ''}{ext}"
+            label = f"_{labels[t]}" if labels[t] is not None else ""
+            filename = f"{name}{f'_{t}{label}' if len(TG) > 1 else ''}{ext}"
 
             with BytesIO() as buffer:
                 func(G, buffer, **kwargs)
                 zf.writestr(filename, buffer.getvalue())
 
-    if type(file) == BytesIO:
+    if isinstance(file, BytesIO):
         file.seek(0)
 
     return file.read() if nofile else None

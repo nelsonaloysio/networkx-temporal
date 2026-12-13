@@ -1,7 +1,7 @@
 import os.path as osp
 import re
 import zipfile
-from io import BufferedReader, BytesIO, StringIO, TextIOWrapper
+from io import BufferedReader, BufferedWriter, BytesIO, StringIO, TextIOWrapper
 from typing import Callable, Optional, Union
 from urllib.parse import unquote
 
@@ -47,7 +47,7 @@ def read_graph(
         it is inferred from their file extension.
     :param kwargs: Additional arguments to pass to NetworkX reader function.
     """
-    def read(file, format, **kwargs):
+    def read(file, frmt, **kwargs):
         path = _get_filepath(file)
         frmt = _get_format(path, format)
         func = _get_function(frmt, "read")
@@ -88,16 +88,25 @@ def read_graph(
                 with zf.open(zf.namelist()[0]) as f:
                     TG = from_static(read(f, format, **kwargs))
             else:
-                if not all(osp.splitext(z)[0].rsplit("_", 1)[-1].isdigit() for z in zf.namelist()):
+                # Files share their name up to the snapshot index, followed by its label, if any.
+                stems = [osp.splitext(z)[0] for z in zf.namelist()]
+                prefix = osp.commonprefix(stems)
+                prefix = prefix[:prefix.rfind("_") + 1]
+                parts = [re.fullmatch(r"(\d+)(?:_(.*))?", s[len(prefix):], re.S) for s in stems]
+
+                if not prefix or not all(parts):
                     raise ValueError(
                         "Snapshots in ZIP file must contain an index 't' in their filename, "
-                        "such as '{name}_{t}.{ext}'."
+                        "such as '{name}_{t}.{ext}' or '{name}_{t}_{label}.{ext}'."
                     )
 
+                order = sorted(range(len(stems)), key=lambda i: int(parts[i].group(1)))
                 TG = from_snapshots([
-                    read(zf.open(z), format, **kwargs)
-                    for z in sorted(zf.namelist(), key=lambda x: int(osp.splitext(x)[0].rsplit("_", 1)[-1]))
+                    read(zf.open(zf.namelist()[i]), format, **kwargs) for i in order
                 ])
+                labels = [parts[i].group(2) for i in order]
+                if any(label is not None for label in labels):
+                    TG.index = [None if label is None else unquote(label) for label in labels]
     else:
         TG = from_static(read(file, format, **kwargs))
 
