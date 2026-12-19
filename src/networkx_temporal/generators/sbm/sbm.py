@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from .dynamic_sbm import dynamic_stochastic_block_model, DISTRIBUTION
+from .dynamic_sbm import dynamic_stochastic_block_model, _DISTRIBUTION
 from ...typing import StaticGraph
 
 
@@ -14,11 +14,13 @@ def stochastic_block_model(
     isolates: Optional[bool] = True,
     selfloops: Optional[bool] = False,
     create_using: Optional[StaticGraph] = None,
-    distribution: DISTRIBUTION = "poisson",
+    distribution: _DISTRIBUTION = "poisson",
+    as_events: bool = False,
     seed: Optional[int] = None,
 ) -> StaticGraph:
     """ Generates a stochastic block model graph.
-    Returns a :class:`~networkx_temporal.typing.StaticGraph` object.
+    Returns a :class:`~networkx_temporal.typing.StaticGraph` object, or edge events and
+    their node attributes if ``as_edgelist=True``.
 
     Adjacencies :math:`\\mathbf{A}` are sampled from a Poisson (default) or Bernoulli (if
     ``distribution='bernoulli'``) distribution based on community memberships and degree-correction
@@ -127,6 +129,9 @@ def stochastic_block_model(
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
+    :param as_events: If ``True``, returns a tuple ``(E, C)`` instead of a temporal graph,
+        Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
+        If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.
 
     :note: Wrapper for :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`
@@ -140,5 +145,6 @@ def stochastic_block_model(
         selfloops=selfloops,
         create_using=create_using,
         distribution=distribution,
+        as_events=as_events,
         seed=seed,
     )[0]

@@ -1,3 +1,4 @@
+from collections.abc import Iterator, Sequence
 from typing import List, Optional, Tuple, Union
 from warnings import warn
 
@@ -12,11 +13,11 @@ from ...classes.factory import empty_graph
 from ...typing import Literal, TemporalGraph, StaticGraph
 from ...utils import _is_int
 
-DISTRIBUTION = Literal["poisson", "bernoulli"]
-DISTRIBUTIONS = list(DISTRIBUTION.__args__)
+_DISTRIBUTION = Literal["poisson", "bernoulli"]
+_DISTRIBUTIONS = list(_DISTRIBUTION.__args__)
 
 # Fraction of expected edges lost to Bernoulli probabilities above one before warning.
-CLIP_WARN_THRESHOLD = 0.01
+_CLIP_WARN_THRESHOLD = 0.01
 
 
 def dynamic_stochastic_block_model(
@@ -32,11 +33,13 @@ def dynamic_stochastic_block_model(
     isolates: bool = True,
     selfloops: bool = False,
     create_using: Optional[Union[TemporalGraph, StaticGraph]] = None,
-    distribution: DISTRIBUTION = "poisson",
+    distribution: _DISTRIBUTION = "poisson",
+    as_events: bool = False,
     seed: Optional[int] = None,
-) -> TemporalGraph:
+) -> Union[TemporalGraph, Tuple[np.ndarray, "NodeAttrsView"]]:
     """ Generates a dynamic stochastic block model graph.
-    Returns a :class:`~networkx_temporal.classes.TemporalGraph` object.
+    Returns a :class:`~networkx_temporal.classes.TemporalGraph` object, or edge events and
+    their node attributes if ``as_events=True``.
 
     This model is based on a dynamic SBM [1]_, where nodes are assigned to communities that may
     transition over time, and edges are generated based on community memberships at each
@@ -151,10 +154,21 @@ def dynamic_stochastic_block_model(
     .. image:: ../../assets/figure/generators/dynamic_stochastic_block_model.png
        :align: center
 
+    For large graphs, passing ``as_events=True`` allows to skip building graph objects:
+
+    .. code-block:: python
+
+        >>> events, node_attrs = tx.generators.dynamic_sbm(
+        ...     B=B, z=z, d=d, t=t,
+        ...     transition_matrix=tau,
+        ...     as_events=True,
+        ...     seed=0
+        ... )
+        >>> # TG = tx.from_events(events.tolist(), node_attrs=node_attrs)
+
     .. [1] Amir Ghasemian et al. (2016).
         Detectability Thresholds and Optimal Algorithms for Community Structure in Dynamic
         Networks. doi: `10.1103/PhysRevX.6.031005 <https://doi.org/10.1103/PhysRevX.6.031005>`__
-
 
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative
@@ -187,6 +201,9 @@ def dynamic_stochastic_block_model(
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
+    :param as_events: If ``True``, returns a tuple ``(E, C)`` instead of a temporal graph,
+        Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
+        If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.
 
     :note: Alias to :func:`~networkx_temporal.generators.dynamic_sbm`.
@@ -219,8 +236,8 @@ def dynamic_stochastic_block_model(
     B = B.toarray() if sp.issparse(B) else np.asarray(B, dtype=float)
     if B.ndim != 2 or B.shape[0] != B.shape[1]:
         raise ValueError("Block matrix `B` must be square.")
-    if distribution not in DISTRIBUTIONS:
-        raise ValueError(f"Invalid distribution '{distribution}'. Must be one of {DISTRIBUTIONS}.")
+    if distribution not in _DISTRIBUTIONS:
+        raise ValueError(f"Invalid distribution '{distribution}'. Must be one of {_DISTRIBUTIONS}.")
     if np.any(B < 0):
         raise ValueError("Block matrix `B` must be non-negative.")
     if distribution == "bernoulli" and d is None and d_out is None and np.any(B > 1):
@@ -262,8 +279,20 @@ def dynamic_stochastic_block_model(
                  "to match the out-degree sum, as each edge adds one to both.")
             d_in = d_in * (d_out.sum() / d_in.sum())
 
-    TG = empty_graph(directed=directed, multigraph=multigraph)
+    if d_out is not None:
+        m = d_out.sum() / (1 if directed else 2)
+    else:
+        s = np.bincount(z_values, minlength=len(B))
+        m = (s @ B @ s - (0 if selfloops else np.diag(B) @ s)) / (1 if directed else 2)
+    if m > 1e7:
+        warn(f"Expects ~{m:,.0f} edges per snapshot (~{m*550/1e9:.0f} GB as a NetworkX graph).")
+
+    TG = None if as_events else empty_graph(directed=directed, multigraph=multigraph)
     seeds = np.random.SeedSequence(seed).spawn(t or 1)
+
+    # Edge-list output: int32 if node indices and snapshots fit, else int64.
+    dtype = np.int32 if max(z_values.size, len(seeds)) <= np.iinfo(np.int32).max else np.int64
+    edges, memberships = [], []
 
     clipped = 0.0
     for ti, ss in enumerate(seeds):
@@ -288,10 +317,25 @@ def dynamic_stochastic_block_model(
         else:
             src, dst = sample_bernoulli_edges(W, comm, a, b, directed, selfloops, rng)
             clipped = max(clipped, _clipped_fraction(W, comm, a, b, directed))
-            if clipped > CLIP_WARN_THRESHOLD:
+            if clipped > _CLIP_WARN_THRESHOLD:
                 warn(f"Bernoulli probabilities exceeded one for some node pairs, losing up to "
                       f"{100 * clipped:.1f}% of expected edges in a snapshot; expected degrees of "
                       f"high-degree nodes differ from `d`. Consider lowering the largest degrees.")
+
+        if as_events:
+            # Merge parallel edges as a simple graph would. NOTE: Only for Poisson.
+            if not multigraph and distribution == "poisson":
+                # Get node pairs, unordered (``u <= v``) if undirected, sorted by ``(u, v)``.
+                if not directed:
+                    src, dst = np.minimum(src, dst), np.maximum(src, dst)
+                key = np.unique(src.astype(np.int64) * comm.size + dst)
+                src, dst = key // comm.size, key % comm.size
+            # Builds an ``m x 3`` array with one row ``(u, v, t)`` per edge.
+            E = np.empty((src.size, 3), dtype=dtype)
+            E[:, 0], E[:, 1], E[:, 2] = src, dst, ti
+            edges.append(E)
+            memberships.append(comm)
+            continue
 
         # Build the snapshot graph; simple graphs collapse parallel edges on insertion.
         G = create_using()
@@ -303,6 +347,10 @@ def dynamic_stochastic_block_model(
             G.remove_nodes_from(list(nx.isolates(G)))
 
         TG.append(G)
+
+    if as_events:
+        E = edges[0] if len(edges) == 1 else np.concatenate(edges)
+        return E, NodeAttrsView(E, np.stack(memberships).astype(dtype, copy=False), "community")
 
     return TG
 
