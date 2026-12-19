@@ -3,10 +3,10 @@ import scipy.sparse as sp
 from typing import List, Optional, Union
 from warnings import warn
 
-from ...gpu import NX_GPU_AUTOCONFIG
+from ...gpu import _NX_GPU_AUTOCONFIG
 from ....typing import Literal
 
-DEVICE = "gpu" if NX_GPU_AUTOCONFIG else "cpu"
+DEVICE = "gpu" if _NX_GPU_AUTOCONFIG else "cpu"
 
 
 def spectral_clustering_bethe_hessian(

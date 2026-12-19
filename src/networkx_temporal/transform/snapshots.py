@@ -4,7 +4,7 @@ from typing import List, Optional, Union
 from ..typing import TemporalGraph, StaticGraph
 from ..utils import is_static_graph, is_temporal_graph
 from ..utils.convert import convert
-from ..utils.convert.convert import FORMAT
+from ..utils.convert.convert import _FORMAT
 
 from networkx import NetworkXError
 
@@ -45,7 +45,7 @@ def from_snapshots(graphs: Union[dict, List[StaticGraph]]) -> TemporalGraph:
     return TG
 
 
-def to_snapshots(TG: TemporalGraph, to: Optional[FORMAT] = None, as_view: bool = False) -> list:
+def to_snapshots(TG: TemporalGraph, to: Optional[_FORMAT] = None, as_view: bool = False) -> list:
     """ Returns a list of snapshots. Each snapshot is a view of the original graph, which can be
     converted to a different format using the ``to`` argument, if desired.
 

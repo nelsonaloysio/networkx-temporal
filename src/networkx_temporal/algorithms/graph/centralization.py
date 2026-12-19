@@ -9,7 +9,6 @@ from networkx.classes.reportviews import (
     DiMultiDegreeView,
 )
 
-from ...classes import from_multigraph
 from ...typing import TemporalGraph, StaticGraph, Literal
 from ...utils.types import is_static_graph, _is_number, _is_iterable, _is_ordered_iterable
 
@@ -264,6 +263,7 @@ def _degree_centralization(
         )
 
     if TG.is_multigraph():
+        from ...classes import from_multigraph
         TG = from_multigraph(TG)
 
     use_self_loops = bool(self_loops)

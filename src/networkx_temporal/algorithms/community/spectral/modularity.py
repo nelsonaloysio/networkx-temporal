@@ -2,10 +2,10 @@ from typing import List, Optional
 
 import scipy.sparse as sp
 
-from ...gpu import NX_GPU_AUTOCONFIG
+from ...gpu import _NX_GPU_AUTOCONFIG
 from ....typing import Literal
 
-DEVICE = "gpu" if NX_GPU_AUTOCONFIG else "cpu"
+_DEVICE = "gpu" if _NX_GPU_AUTOCONFIG else "cpu"
 
 
 def spectral_clustering_modularity(
@@ -16,7 +16,7 @@ def spectral_clustering_modularity(
     n_init: int = 10,
     max_iter: int = 300,
     seed: Optional[int] = None,
-    device: Literal["cpu", "gpu"] = DEVICE
+    device: Literal["cpu", "gpu"] = _DEVICE
 ) -> List[int]:
     """ Spectral clustering via the modularity operator.
     Only implemented for undirected graphs.

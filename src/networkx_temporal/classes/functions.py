@@ -3,9 +3,9 @@ from typing import Any, List, Union
 import networkx as nx
 from networkx import NetworkXError
 
+from .methods import _copy
 from ..typing import StaticGraph, TemporalGraph
 from ..utils import is_static_graph, is_temporal_graph, _is_ordered_iterable
-from .wraps import _copy
 
 
 def all_neighbors(TG: TemporalGraph, node: Any) -> iter:

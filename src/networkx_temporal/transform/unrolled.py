@@ -9,7 +9,8 @@ from .snapshots import from_snapshots
 from ..typing import Literal, StaticGraph, TemporalGraph, TemporalMultiGraph
 from ..utils import _is_int, _is_iterable
 from ..utils.convert import convert
-from ..utils.convert.convert import FORMAT
+from ..utils.convert.convert import _FORMAT
+
 
 
 def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
@@ -154,7 +155,7 @@ def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
 
 def to_unrolled(
     TG: TemporalGraph,
-    to: Optional[FORMAT] = None,
+    to: Optional[_FORMAT] = None,
     delta: Optional[Union[int, str]] = None,
     edge_couplings: bool = True,
     node_copies: Optional[Literal["all", "fill", "persist"]] = None,
@@ -304,7 +305,7 @@ def to_unrolled(
         ])
 
     # Add more couplings among node copies.
-    if node_copies in ("fill", "persist"):
+    elif node_copies in ("fill", "persist"):
         UTG_nodes = list(UTG.nodes())
         for node in UTG_nodes:
             node, t = node.rsplit("_", 1)

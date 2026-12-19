@@ -4,15 +4,15 @@ from ..types import is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
 
 
-INT16, INT32, INT64 = 2**15, 2**31, 2**63
+_INT16, _INT32, _INT64 = 2**15, 2**31, 2**63
 
-NAME_TYPE = {
+_NAME_TYPE = {
     "bytes": "object",
     "dict": "object",
     "str": "string",
 }
 
-NUM_TYPE = {
+_NUM_TYPE = {
     "short": 0,
     "int": 1,
     "long": 2,
@@ -117,14 +117,14 @@ def _get_prop(key: Any, value: Any, encoding: str = "ascii", errors: str = "stri
     """
     key = key.encode(encoding, errors=errors).decode(encoding)
     type_ = type(value).__name__
-    type_ = NAME_TYPE.get(type_, type_)
+    type_ = _NAME_TYPE.get(type_, type_)
 
     if type_ in ("int", "float"):
-        if -INT16 <= value < INT16:
+        if -_INT16 <= value < _INT16:
             type_ = "short"
-        elif -INT32 <= value < INT32:
+        elif -_INT32 <= value < _INT32:
             type_ = "int"
-        elif -INT64 <= value < INT64:
+        elif -_INT64 <= value < _INT64:
             type_ = "long"
         elif len(str(value)) <= 8:
             type_ = "double"
@@ -141,7 +141,7 @@ def _get_types(types: list) -> list:
     """
     type_ = set(types)
 
-    if all(type_ in NUM_TYPE for type_ in types):
-        type_ = [max(types, key=NUM_TYPE.get)]
+    if all(type_ in _NUM_TYPE for type_ in types):
+        type_ = [max(types, key=_NUM_TYPE.get)]
 
     return list(type_)

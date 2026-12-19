@@ -16,7 +16,7 @@ from .functions import (
     subgraph,
 )
 from .slice import slice as _slice
-from .wraps import (
+from .methods import (
     all_neighbors,
     copy,
     degree,
@@ -27,9 +27,9 @@ from .wraps import (
     remove_nodes_from,
     to_directed,
     to_undirected,
-    wrapper,
+    _wrapper,
 )
-from ..algorithms.node.degree import (
+from ..algorithms import (
     degree as temporal_degree,
     in_degree as temporal_in_degree,
     out_degree as temporal_out_degree,
@@ -41,15 +41,14 @@ from ..transform import (
     to_unrolled
 )
 from ..typing import StaticGraph, TemporalGraph
-from ..utils import convert
-from ..utils.types import _is_int, _is_sequence
+from ..utils import convert, _is_int, _is_sequence
 
 _TG = TypeVar("_TG", bound="TemporalABC")  # Same class as `self`, e.g., on slicing.
 
 # NetworkX>=2.8.1 uses `cached_property` for Graph functions such as `nodes` and `edges`,
 # letting `TemporalABC.__init__` replace them on instances. Older versions use read-only
 # `property` objects, so the temporal classes cannot inherit from NetworkX graphs.
-NX_CACHED_PROP = not isinstance(nx.Graph.__dict__.get("nodes"), property)
+_NX_CACHED_PROP = not isinstance(nx.Graph.__dict__.get("nodes"), property)
 
 
 class TemporalABC(metaclass=ABCMeta):
@@ -109,7 +108,7 @@ class TemporalABC(metaclass=ABCMeta):
         for name in _inherit_methods(create_using):
                 try:
                     # self.__dict__[name] = wrapper(self, create_using, name)
-                    setattr(self, name, wrapper(self, create_using, name))
+                    setattr(self, name, _wrapper(self, create_using, name))
                 except AttributeError:  # networkx<2.8.1
                     warn("NetworkX version <2.8.1: inherited methods will be undocumented.")
 

@@ -62,7 +62,7 @@ for installation instructions, examples of usage, and result comparisons.
 """
 
 from .community import *
-from .gpu import NX_GPU_AUTOCONFIG as is_gpu_enabled
+from .gpu import _NX_GPU_AUTOCONFIG as is_gpu_enabled
 from .graph import *
 from .node import *
 

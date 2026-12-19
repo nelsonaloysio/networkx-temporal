@@ -6,22 +6,22 @@ from warnings import warn
 from .bethe_hessian import spectral_clustering_bethe_hessian
 from .laplacian import spectral_clustering_laplacian
 from .modularity import spectral_clustering_modularity
-from ...gpu import NX_GPU_AUTOCONFIG
+from ...gpu import _NX_GPU_AUTOCONFIG
 from ....typing import Literal, StaticGraph, TemporalGraph
 from ....utils import is_static_graph, is_temporal_graph, to_supra_adjacency_matrix
 
-OPERATOR = Literal["laplacian", "bethe_hessian", "modularity"]
-OPERATORS = list(OPERATOR.__args__)
+_OPERATOR = Literal["laplacian", "bethe_hessian", "modularity"]
+_OPERATORS = list(_OPERATOR.__args__)
 
-DEVICE = "gpu" if NX_GPU_AUTOCONFIG else "cpu"
+_DEVICE = "gpu" if _NX_GPU_AUTOCONFIG else "cpu"
 
 
 def spectral_clustering(
     graph: Union[TemporalGraph, StaticGraph],
-    operator: OPERATOR = "laplacian",
+    operator: _OPERATOR = "laplacian",
     weight: Optional[str] = "weight",
     interslice_weight: Optional[float] = 1.0,
-    device: Literal["cpu", "gpu"] = DEVICE,
+    device: Literal["cpu", "gpu"] = _DEVICE,
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
     """ Spectral clustering of a temporal or static graph.
@@ -81,7 +81,7 @@ def spectral_clustering(
     elif operator == "modularity":
         fnc = spectral_clustering_modularity
     else:
-        raise ValueError(f"Invalid operator: '{operator}' not in {OPERATORS}.")
+        raise ValueError(f"Invalid operator: '{operator}' not in {_OPERATORS}.")
 
     sig = signature(fnc)
     fnc_kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}

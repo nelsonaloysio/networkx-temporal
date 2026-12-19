@@ -2,11 +2,11 @@ from typing import Optional
 
 import networkx as nx
 
-from .abc import TemporalABC, NX_CACHED_PROP
+from .abc import TemporalABC, _NX_CACHED_PROP
 from .graph import TemporalGraph
 
 
-class TemporalDiGraph(TemporalGraph, nx.DiGraph if NX_CACHED_PROP else object):
+class TemporalDiGraph(TemporalGraph, nx.DiGraph if _NX_CACHED_PROP else object):
     """ Creates a temporal directed graph. Does not allow parallel edges among node pairs.
 
     It inherits a static NetworkX `DiGraph

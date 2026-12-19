@@ -7,10 +7,10 @@ import networkx as nx
 from .gdf import read_gdf, write_gdf
 from ..typing import Literal
 
-READERS = {
+_READERS = {
     "gdf": read_gdf,
 }
-WRITERS = {
+_WRITERS = {
     "gdf": write_gdf,
 }
 
@@ -69,9 +69,9 @@ def _get_function(
     if callable(frmt):
         return frmt
     if isinstance(frmt, str):
-        if prefix == "read" and frmt in READERS:
-            return READERS[frmt]
-        if prefix == "write" and frmt in WRITERS:
-            return WRITERS[frmt]
+        if prefix == "read" and frmt in _READERS:
+            return _READERS[frmt]
+        if prefix == "write" and frmt in _WRITERS:
+            return _WRITERS[frmt]
         return getattr(nx, f"{prefix}_{frmt}", None)
     return None

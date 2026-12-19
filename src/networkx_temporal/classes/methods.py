@@ -8,7 +8,7 @@ import networkx as nx
 from ..typing import Literal, TemporalGraph, StaticGraph
 
 
-def wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
+def _wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
     """ Return a wrapper function for methods inherited from a static NetworkX graph.
 
     If the output of a function decorated by this wrapper is a list of booleans

@@ -9,26 +9,26 @@ from .layout import _layout_func
 from ..typing import Figure, StaticGraph, TemporalGraph
 from ..utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
 
-NODE_OPTS = {
+_NODE_OPTS = {
     "edgecolors": "black",
     "node_color": "tab:red",
     "node_size": 250,
 }
 
-EDGE_OPTS = {
+_EDGE_OPTS = {
     "arrows": True,
     "edge_color": "black",
 }
 
-NODE_LABEL_OPTS = {
+_NODE_LABEL_OPTS = {
     "font_color": "whitesmoke",
 }
 
-EDGE_LABEL_OPTS = {
+_EDGE_LABEL_OPTS = {
     "font_color": "black",
 }
 
-DRAW_FUNCS = (
+_DRAW_FUNCS = (
     nx.draw_networkx_nodes,
     nx.draw_networkx_edges,
     nx.draw_networkx_labels,
@@ -278,16 +278,15 @@ def draw_networkx(
 
     # Reject options not accepted by any downstream function, e.g., misspelled arguments.
     _check_opts(
-        opts, layout, *DRAW_FUNCS, extra=("with_labels",),
+        opts, layout, *_DRAW_FUNCS, extra=("with_labels",),
         candidates=signature(draw_networkx).parameters,
     )
     _check_opts(node_opts, nx.draw_networkx_nodes, name="node_opts")
     _check_opts(edge_opts, nx.draw_networkx_edges, name="edge_opts")
     _check_opts(node_label_opts, nx.draw_networkx_labels, name="node_label_opts")
     _check_opts(edge_label_opts, nx.draw_networkx_edge_labels, name="edge_label_opts")
-    if pos is not None and layout_opts:
-        raise ValueError("Argument `layout_opts` has no effect when `pos` is given.")
-    _check_opts(layout_opts, layout, name="layout_opts", exclude=("G",))
+    if layout is not None:
+        _check_opts(layout_opts, layout, name=layout.__name__, exclude=("G",))
 
     # Keep the graph name and snapshot labels before wrapping static graphs in a list.
     graph = TG if is_static_graph(TG) or is_temporal_graph(TG) else None
@@ -314,23 +313,23 @@ def draw_networkx(
 
         # Element-specific drawing: nodes, edges, labels, edge labels.
         if nodes is not False:
-            nopts_ = _get_opts(NODE_OPTS, opts, node_opts, t=t, sig=nx.draw_networkx_nodes)
+            nopts_ = _get_opts(_NODE_OPTS, opts, node_opts, t=t, sig=nx.draw_networkx_nodes)
             nx.draw_networkx_nodes(G, pos=pos_, ax=ax_, **nopts_)
 
         if edges is not False:
-            eopts_ = _get_opts(EDGE_OPTS, opts, edge_opts, t=t, sig=nx.draw_networkx_edges)
+            eopts_ = _get_opts(_EDGE_OPTS, opts, edge_opts, t=t, sig=nx.draw_networkx_edges)
             nx.draw_networkx_edges(G, pos=pos_, ax=ax_, **eopts_)
 
         if labels is not False and opts.get("with_labels", True):
             nlabels_ = _get_node_labels(G, labels)
             nlopts_ = _get_opts(
-                NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels)
+                _NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels)
             nx.draw_networkx_labels(G, pos=pos_, ax=ax_, **nlabels_, **nlopts_)
 
         if edge_labels is not False:
             elabels_ = _get_edge_labels(G, edge_labels)
             elopts_ = _get_opts(
-                EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels)
+                _EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels)
             nx.draw_networkx_edge_labels(G, pos=pos_, ax=ax_, **elabels_, **elopts_)
 
         # Set graph borders.

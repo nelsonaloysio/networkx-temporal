@@ -5,7 +5,7 @@ import networkx as nx
 from ..typing import StaticGraph, TemporalGraph
 from ..utils import is_static_graph, is_temporal_graph
 from ..utils.convert import convert
-from ..utils.convert.convert import FORMAT
+from ..utils.convert.convert import _FORMAT
 
 
 def from_static(graph: Union[TemporalGraph, StaticGraph]) -> TemporalGraph:
@@ -34,7 +34,7 @@ def from_static(graph: Union[TemporalGraph, StaticGraph]) -> TemporalGraph:
 
 def to_static(
     graph: Union[TemporalGraph, StaticGraph],
-    to: Optional[FORMAT] = None,
+    to: Optional[_FORMAT] = None,
     directed: Optional[bool] = None,
     multigraph: Optional[bool] = None,
     index: Optional[str] = None,

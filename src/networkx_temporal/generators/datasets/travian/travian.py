@@ -9,7 +9,7 @@ from ....classes import temporal_graph
 from ....typing import TemporalMultiDiGraph
 from ....utils import combine_snapshots, get_node_attributes, partition_nodes
 
-DATA_PATH = Path(__file__).parent.resolve()
+_DATA_PATH = Path(__file__).parent.resolve()
 
 
 def travian_graph(
@@ -85,7 +85,7 @@ def travian_graph(
     # Build temporal graph snapshots from each csv edge list in zip file.
     for i, et in enumerate(edgetype):
         TG_et = temporal_graph(directed=True, multigraph=True)
-        filepath = DATA_PATH / f"travian-{et}.zip"
+        filepath = _DATA_PATH / f"travian-{et}.zip"
 
         with zipfile.ZipFile(filepath, "r") as zf:
             for z in zf.namelist():
@@ -117,7 +117,7 @@ def travian_graph(
         TG.index = [G.name for G in TG_et]
 
     # Load communities into graph.
-    with zipfile.ZipFile(DATA_PATH / "travian-communities.zip", "r") as zf:
+    with zipfile.ZipFile(_DATA_PATH / "travian-communities.zip", "r") as zf:
         for z in zf.namelist():
             date = "-".join(z.split(".")[0].split("-")[-3:])
 

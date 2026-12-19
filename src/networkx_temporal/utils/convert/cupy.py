@@ -3,8 +3,8 @@ from typing import List, Optional, Union
 from ..types import is_static_graph
 from ...typing import Literal, StaticGraph, TemporalGraph
 
-FORMAT = Literal["csr", "csc"]  # "dok", "lil": NotImplementedError (cupy <= 8.6.0)
-FORMATS = list(FORMAT.__args__)
+_FORMAT = Literal["csr", "csc"]  # "dok", "lil": NotImplementedError (cupy <= 8.6.0)
+_FORMATS = list(_FORMAT.__args__)
 
 
 def to_cupy(
@@ -14,7 +14,7 @@ def to_cupy(
     interslice_weight: Optional[float] = 1.0,
     nodelist: Optional[list] = None,
     dtype: Optional[object] = None,
-    format: FORMAT = "csr",
+    format: _FORMAT = "csr",
 ) -> Union[object, List[object]]:
     """ Convert from NetworkX to sparse `CuPy <https://cupy.dev>`__ matrix.
 

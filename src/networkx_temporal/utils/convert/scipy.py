@@ -12,8 +12,8 @@ except ImportError:  # networkx <= 2.7 (#5262)
     from networkx import (from_scipy_sparse_matrix as from_scipy_sparse_array,
                           to_scipy_sparse_matrix as to_scipy_sparse_array)
 
-FORMAT = Literal["csr", "csc", "dok", "lil"]
-FORMATS = list(FORMAT.__args__)
+_FORMAT = Literal["csr", "csc", "dok", "lil"]
+_FORMATS = list(_FORMAT.__args__)
 
 
 def to_scipy(
@@ -23,7 +23,7 @@ def to_scipy(
     interslice_weight: Optional[float] = 1.0,
     nodelist: Optional[list] = None,
     dtype: Optional[object] = None,
-    format: FORMAT = "csr",
+    format: _FORMAT = "csr",
 ) -> Union[sp.spmatrix, List[sp.spmatrix]]:
     """ Convert from NetworkX to sparse `SciPy <https://scipy.org>`__ matrix.
 

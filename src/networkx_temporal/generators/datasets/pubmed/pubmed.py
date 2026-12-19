@@ -10,9 +10,9 @@ import networkx as nx
 from ....transform import from_static
 from ....typing import TemporalDiGraph
 
-DATA_PATH = Path(__file__).parent.resolve()
+_DATA_PATH = Path(__file__).parent.resolve()
 
-DATA_URL = "https://zenodo.org/records/17860933/files/pubmed-features.csv.zip"
+_DATA_URL = "https://zenodo.org/records/17860933/files/pubmed-features.csv.zip"
 
 
 def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGraph:
@@ -70,14 +70,14 @@ def pubmed_graph(features: Optional[Union[bool, str]] = False) -> TemporalDiGrap
     if features is not None and not isinstance(features, (bool, str)):
         raise TypeError("Argument `features` must be a boolean or string.")
 
-    with gzip.open(DATA_PATH / "pubmed-edges.csv.gz", "r") as f:
+    with gzip.open(_DATA_PATH / "pubmed-edges.csv.gz", "r") as f:
         G = nx.read_edgelist(f.readlines()[1:],
                              create_using=nx.DiGraph,
                              data=[("time", int)],
                              delimiter=",",
                              nodetype=str)
 
-    with gzip.open(DATA_PATH / "pubmed-nodes.csv.gz", "rt") as f:
+    with gzip.open(_DATA_PATH / "pubmed-nodes.csv.gz", "rt") as f:
         nx.set_node_attributes(G,
                                {line.split(",")[0]: int(line.strip().split(",")[1])
                                 for line in f.readlines()[1:]},
@@ -119,6 +119,6 @@ def _download_pubmed_features(filepath: str) -> None:
     """
     try:
         with open(filepath, "wb") as f:
-            f.write(urllib.request.urlopen(DATA_URL, timeout=15).read())
+            f.write(urllib.request.urlopen(_DATA_URL, timeout=15).read())
     except Exception as e:
-        raise RuntimeError(f"{e}: Failed to download PubMed features file from {DATA_URL}") from e
+        raise RuntimeError(f"{e}: Failed to download PubMed features file from {_DATA_URL}") from e

@@ -4,13 +4,13 @@ from .datashader import draw_datashader
 from .networkx import draw_networkx
 from ..typing import Figure, Literal, StaticGraph, TemporalGraph
 
-BACKEND = Literal["networkx", "datashader"]
-BACKENDS = list(BACKEND.__args__)
+_BACKEND = Literal["networkx", "datashader"]
+_BACKENDS = list(_BACKEND.__args__)
 
 
 def draw(
     graph: Union[TemporalGraph, StaticGraph],
-    backend: Optional[BACKEND] = "networkx",
+    backend: Optional[_BACKEND] = "networkx",
     *args,
     **kwargs
 ) -> Figure:
@@ -36,4 +36,4 @@ def draw(
     if backend == "datashader":
         return draw_datashader(graph, *args, **kwargs)
 
-    raise ValueError(f"Unknown backend, must be one of: {BACKENDS}.")
+    raise ValueError(f"Unknown backend, must be one of: {_BACKENDS}.")

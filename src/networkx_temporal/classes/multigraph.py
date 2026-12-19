@@ -2,11 +2,11 @@ from typing import Optional
 
 import networkx as nx
 
-from .abc import TemporalABC, NX_CACHED_PROP
+from .abc import TemporalABC, _NX_CACHED_PROP
 from .graph import TemporalGraph
 
 
-class TemporalMultiGraph(TemporalGraph, nx.MultiGraph if NX_CACHED_PROP else object):
+class TemporalMultiGraph(TemporalGraph, nx.MultiGraph if _NX_CACHED_PROP else object):
     """ Creates a temporal undirected multigraph. Allows parallel edges among the same pair of nodes.
 
     It inherits a static NetworkX `MultiGraph

@@ -6,7 +6,7 @@ import networkx as nx
 from ..typing import Literal, StaticGraph, TemporalGraph
 from ..utils import is_static_graph, _is_int, _is_float, _is_number, _is_iterable
 
-DELTA = {"int": int, "float": float}
+_DELTA = {"int": int, "float": float}
 
 
 def from_events(
@@ -178,7 +178,7 @@ def to_events(
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.
     """
-    delta = DELTA.get(delta, delta)
+    delta = _DELTA.get(delta, delta)
 
     if is_static_graph(TG):
         TG = [TG]  # Allows a single graph to be passed as input.

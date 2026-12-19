@@ -7,7 +7,7 @@ import networkx as nx
 from ....transform import from_static
 from ....typing import TemporalMultiDiGraph
 
-DATA_PATH = Path(__file__).parent.resolve()
+_DATA_PATH = Path(__file__).parent.resolve()
 
 
 def collegemsg_graph() -> TemporalMultiDiGraph:
@@ -55,7 +55,7 @@ def collegemsg_graph() -> TemporalMultiDiGraph:
     def to_date(x):
         return datetime.strptime(x.strip(), "%m/%d/%y %I:%M %p").strftime("%Y-%m-%d %H:%M")
 
-    with gzip.open(DATA_PATH / "collegemsg.csv.gz", "r") as f:
+    with gzip.open(_DATA_PATH / "collegemsg.csv.gz", "r") as f:
         G = nx.read_edgelist(f.readlines()[1:],
                              create_using=nx.MultiDiGraph,
                              data=[("time", str)],

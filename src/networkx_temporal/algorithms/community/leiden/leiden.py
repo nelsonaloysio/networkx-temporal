@@ -8,18 +8,18 @@ import numpy as np
 from ....typing import TemporalGraph, StaticGraph
 
 from .temporal import leiden_communities_temporal
-from ...gpu import NX_GPU_AUTOCONFIG, NX_CUGRAPH_AUTOCONFIG
+from ...gpu import _NX_GPU_AUTOCONFIG, _NX_CUGRAPH_AUTOCONFIG
 from ....typing import TemporalGraph, StaticGraph, Literal
 from ....utils import is_static_graph, is_temporal_graph
 
-BACKEND = Literal["networkx_temporal", "leidenalg", "cugraph"]
-BACKENDS = list(BACKEND.__args__)
+_BACKEND = Literal["networkx_temporal", "leidenalg", "cugraph"]
+_BACKENDS = list(_BACKEND.__args__)
 
 
 def leiden_communities(
     graph: Union[TemporalGraph, StaticGraph],
     device: Optional[Literal["cpu", "gpu"]] = None,
-    backend: Optional[BACKEND] = "networkx_temporal",
+    backend: Optional[_BACKEND] = "networkx_temporal",
     **kwargs,
 ) -> Union[List[int], List[List[int]]]:
     """ Leiden algorithm [1]_ for community detection.
@@ -80,9 +80,9 @@ def leiden_communities(
     """
     if device is None:
         device = "cpu"
-        if NX_GPU_AUTOCONFIG and backend not in ("leidenalg",):
+        if _NX_GPU_AUTOCONFIG and backend not in ("leidenalg",):
             device = "gpu"
-        elif NX_CUGRAPH_AUTOCONFIG and backend == "cugraph":
+        elif _NX_CUGRAPH_AUTOCONFIG and backend == "cugraph":
             device = "gpu"
     if device not in ("cpu", "gpu"):
         raise ValueError(f"Unsupported device: '{device}', expects 'cpu' or 'gpu'.")
@@ -96,7 +96,7 @@ def leiden_communities(
             raise ValueError(f"Unsupported backend for temporal graphs: '{backend}")
         fnc = _leiden_communities_cugraph
     else:
-        raise ValueError(f"Invalid backend: '{backend}' not in {BACKENDS}.")
+        raise ValueError(f"Invalid backend: '{backend}' not in {_BACKENDS}.")
 
     # Compute the spectral partition using the specified device and backend.
     assignments = fnc(graph, **kwargs)

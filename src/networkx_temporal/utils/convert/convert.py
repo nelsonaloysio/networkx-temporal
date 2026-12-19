@@ -4,7 +4,7 @@ from typing import Any, Sequence, Union
 from ..types import is_static_graph, is_temporal_graph
 from ...typing import Literal, StaticGraph, TemporalGraph
 
-FORMAT = Literal[
+_FORMAT = Literal[
     "cugraph",
     "cupy",
     "dgl",
@@ -20,12 +20,12 @@ FORMAT = Literal[
     "teneto",
     "torch_geometric",
 ]
-FORMATS = list(FORMAT.__args__)
+_FORMATS = list(_FORMAT.__args__)
 
 
 def convert(
     graph: Union[StaticGraph, TemporalGraph, Sequence[StaticGraph]],
-    to: FORMAT,
+    to: _FORMAT,
     *args,
     **kwargs
 ) -> Any:
@@ -106,9 +106,9 @@ def convert(
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.
     """
-    if to not in FORMATS:
+    if to not in _FORMATS:
         raise ValueError(
-            f"Argument `to` must be among {FORMATS}."
+            f"Argument `to` must be among {_FORMATS}."
         )
 
     if not is_static_graph and not is_temporal_graph(graph):

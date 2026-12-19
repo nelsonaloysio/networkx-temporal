@@ -1,4 +1,4 @@
-from .convert import convert, FORMATS
+from .convert import convert, _FORMATS
 from .cugraph import to_cugraph  # to_pylibcugraph
 from .cupy import to_cupy
 from .dgl import to_dgl

@@ -6,13 +6,13 @@ import scipy.sparse as sp
 from networkx import NetworkXError
 
 from .types import is_static_graph, is_temporal_graph
-from ..algorithms.gpu import NX_GPU_AUTOCONFIG
+from ..algorithms.gpu import _NX_GPU_AUTOCONFIG
 from ..typing import Literal, StaticGraph, TemporalGraph
 
-FORMAT = Literal["csr", "csc", "dok", "lil"]
-FORMATS = list(FORMAT.__args__)
+_FORMAT = Literal["csr", "csc", "dok", "lil"]
+# _FORMATS = list(_FORMAT.__args__)
 
-DEVICE = "gpu" if NX_GPU_AUTOCONFIG else "cpu"
+_DEVICE = "gpu" if _NX_GPU_AUTOCONFIG else "cpu"
 
 
 def combine_snapshots(graphs: List[TemporalGraph]) -> TemporalGraph:
@@ -150,9 +150,9 @@ def propagate_snapshots(
 def to_adjacency_matrix(
     graph: Union[TemporalGraph, StaticGraph],
     weight: Optional[str] = "weight",
-    device: Literal["cpu", "gpu"] = DEVICE,
+    device: Literal["cpu", "gpu"] = _DEVICE,
     dtype: Optional[object] = None,
-    format: FORMAT = "csr",
+    format: _FORMAT = "csr",
 ) -> sp.spmatrix:
     """ Returns sparse adjacency matrix.
 
@@ -246,9 +246,9 @@ def to_supra_adjacency_matrix(
     interslice_couple: Literal["all", "first", "shared"] = "shared",
     interslice_directed: bool = False,
     return_offsets: bool = False,
-    device: Literal["cpu", "gpu"] = DEVICE,
+    device: Literal["cpu", "gpu"] = _DEVICE,
     dtype: Optional[object] = None,
-    format: FORMAT = "csr",
+    format: _FORMAT = "csr",
 ) -> Union[sp.spmatrix, Tuple[sp.spmatrix, List[int]]]:
     """ Returns sparse supra-adjacency matrix.
 

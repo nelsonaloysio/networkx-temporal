@@ -14,7 +14,7 @@ from .networkx import (
 from ..typing import Figure, StaticGraph, TemporalGraph
 from ..utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
 
-NODE_OPTS = {
+_NODE_OPTS = {
     "node_color": "tab:red",
     "node_size": 16,
     "node_shape": "circle",
@@ -24,7 +24,7 @@ NODE_OPTS = {
     "cmap": None,
 }
 
-EDGE_OPTS = {
+_EDGE_OPTS = {
     "edge_color": "black",
     "width": 0.5,
     "weight": None,
@@ -34,7 +34,7 @@ EDGE_OPTS = {
     "cmap": None,
 }
 
-BUNDLE_OPTS = {
+_BUNDLE_OPTS = {
     "initial_bandwidth": 0.05,
     "decay": 0.7,
     "iterations": 4,
@@ -47,15 +47,15 @@ BUNDLE_OPTS = {
     "use_dask": False,
 }
 
-NODE_LABEL_OPTS = {
+_NODE_LABEL_OPTS = {
     "font_color": "black",
 }
 
-EDGE_LABEL_OPTS = {
+_EDGE_LABEL_OPTS = {
     "font_color": "black",
 }
 
-CANVAS_OPTS = ("plot_width", "plot_height", "x_range", "y_range", "padding", "dpi", "interpolation")
+_CANVAS_OPTS = ("plot_width", "plot_height", "x_range", "y_range", "padding", "dpi", "interpolation")
 
 
 def draw_datashader(
@@ -313,6 +313,7 @@ def draw_datashader(
 
     if pos is None:
         layout = _layout_func(layout or "random")
+        print(layout)
     else:
         if layout is not None:
             raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
@@ -322,17 +323,16 @@ def draw_datashader(
     # Reject options not accepted by any downstream function, e.g., misspelled arguments.
     _check_opts(
         opts, layout, nx.draw_networkx_labels, nx.draw_networkx_edge_labels,
-        extra=(*NODE_OPTS, *EDGE_OPTS, *BUNDLE_OPTS, *CANVAS_OPTS, "with_labels"),
+        extra=(*_NODE_OPTS, *_EDGE_OPTS, *_BUNDLE_OPTS, *_CANVAS_OPTS, "with_labels"),
         candidates=signature(draw_datashader).parameters,
     )
-    _check_opts(node_opts, extra=tuple(NODE_OPTS), name="node_opts")
-    _check_opts(edge_opts, extra=tuple(EDGE_OPTS), name="edge_opts")
-    _check_opts(bundle_opts, extra=tuple(BUNDLE_OPTS), name="bundle_opts")
+    _check_opts(node_opts, extra=tuple(_NODE_OPTS), name="node_opts")
+    _check_opts(edge_opts, extra=tuple(_EDGE_OPTS), name="edge_opts")
+    _check_opts(bundle_opts, extra=tuple(_BUNDLE_OPTS), name="bundle_opts")
     _check_opts(node_label_opts, nx.draw_networkx_labels, name="node_label_opts")
     _check_opts(edge_label_opts, nx.draw_networkx_edge_labels, name="edge_label_opts")
-    if pos is not None and layout_opts:
-        raise ValueError("Argument `layout_opts` has no effect when `pos` is given.")
-    _check_opts(layout_opts, layout, name="layout_opts", exclude=("G",))
+    if layout is not None:
+        _check_opts(layout_opts, layout, name=layout.__name__, exclude=("G",))
 
     # Keep the graph name and snapshot labels before wrapping static graphs in a list.
     graph = TG if is_static_graph(TG) or is_temporal_graph(TG) else None
@@ -361,8 +361,8 @@ def draw_datashader(
             pos_ = layout(G, **opts_)
 
         # Element-specific drawing: nodes, edges.
-        nopts = _get_opts(NODE_OPTS, opts, node_opts, t=t)
-        eopts = _get_opts(EDGE_OPTS, opts, edge_opts, t=t)
+        nopts = _get_opts(_NODE_OPTS, opts, node_opts, t=t)
+        eopts = _get_opts(_EDGE_OPTS, opts, edge_opts, t=t)
 
         ncolor = _get_values(G, nopts.get("node_color"), "nodes") if nodes is not False else None
         ecolor = _get_values(G, eopts.get("edge_color"), "edges") if edges is not False else None
@@ -436,8 +436,8 @@ def draw_datashader(
             ndf = pd.DataFrame({"x": xy[:, 0], "y": xy[:, 1]})
 
             if edges is not False and G.size() > 0:
-                bopts_ = {k: v for k, v in _get_opts(BUNDLE_OPTS, opts, bundle_opts, t=t).items()
-                         if k in BUNDLE_OPTS}
+                bopts_ = {k: v for k, v in _get_opts(_BUNDLE_OPTS, opts, bundle_opts, t=t).items()
+                         if k in _BUNDLE_OPTS}
                 images.append(
                     _shade_edges(
                         ds, G, canvas, ndf, node_index, method,
@@ -472,13 +472,13 @@ def draw_datashader(
         if labels is not False and opts.get("with_labels", True) and G.order() > 0:
             nlabels_ = _get_node_labels(G, labels)
             nlopts_ = _get_opts(
-                NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels)
+                _NODE_LABEL_OPTS, opts, node_label_opts, t=t, sig=nx.draw_networkx_labels)
             nx.draw_networkx_labels(G, pos=pos_, ax=ax_, **nlopts_, **nlabels_)
 
         if edge_labels is not False and G.size() > 0:
             elabels_ = _get_edge_labels(G, edge_labels)
             elopts_ = _get_opts(
-                EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels)
+                _EDGE_LABEL_OPTS, opts, edge_label_opts, t=t, sig=nx.draw_networkx_edge_labels)
             nx.draw_networkx_edge_labels(G, pos=pos_, ax=ax_, **elopts_, **elabels_)
 
         # Restore limits and ticks, which NetworkX may change when drawing labels.
@@ -607,7 +607,7 @@ def _get_values(G, color, kind: str = "nodes") -> list:
     n = len(elements)
 
     if color is None:
-        color = NODE_OPTS["node_color"] if kind == "nodes" else EDGE_OPTS["edge_color"]
+        color = _NODE_OPTS["node_color"] if kind == "nodes" else _EDGE_OPTS["edge_color"]
 
     # Attribute name (preferred over color names, e.g., 'w' or 'k', if found in the graph).
     if isinstance(color, str):

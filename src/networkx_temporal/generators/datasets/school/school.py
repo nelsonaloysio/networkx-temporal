@@ -7,9 +7,9 @@ import networkx as nx
 from ....transform import from_static
 from ....typing import TemporalMultiDiGraph
 
-DATA_PATH = Path(__file__).parent.resolve()
+_DATA_PATH = Path(__file__).parent.resolve()
 
-DATA_URL = "https://zenodo.org/records/17860933/files/pubmed-features.csv.zip"
+_DATA_URL = "https://zenodo.org/records/17860933/files/pubmed-features.csv.zip"
 
 
 def school_graph() -> TemporalMultiDiGraph:
@@ -46,7 +46,7 @@ def school_graph() -> TemporalMultiDiGraph:
         # Convert unix timestamp to "2002-04-05" for slicing.
         return datetime.strftime(datetime.fromtimestamp(x), "%Y-%m-%d")
 
-    with gzip.open(DATA_PATH / "school.csv.gz", "r") as f:
+    with gzip.open(_DATA_PATH / "school.csv.gz", "r") as f:
         G = nx.read_edgelist(f.readlines()[1:],
                              create_using=nx.MultiDiGraph,
                              data=[("time", int), ("clique", int)],
