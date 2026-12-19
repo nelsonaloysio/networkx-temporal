@@ -89,6 +89,7 @@ def leiden_communities(
 
     if backend == "networkx_temporal":
         fnc = leiden_communities_temporal
+        kwargs["device"] = device
     elif backend == "leidenalg":
         fnc = _leiden_communities_leidenalg
     elif backend == "cugraph":
