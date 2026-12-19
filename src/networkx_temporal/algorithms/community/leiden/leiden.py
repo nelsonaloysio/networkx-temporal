@@ -93,8 +93,8 @@ def leiden_communities(
     elif backend == "leidenalg":
         fnc = _leiden_communities_leidenalg
     elif backend == "cugraph":
-        if is_temporal_graph(backend):
-            raise ValueError(f"Unsupported backend for temporal graphs: '{backend}")
+        if is_temporal_graph(graph):
+            raise ValueError(f"Unsupported backend for temporal graphs: '{backend}'.")
         fnc = _leiden_communities_cugraph
     else:
         raise ValueError(f"Invalid backend: '{backend}' not in {_BACKENDS}.")
@@ -118,12 +118,19 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
         ) from e
 
     vertex_id_attr = kwargs.pop("vertex_id_attr", None)
+    weight = kwargs.pop("weight", "weight")  # Edge attribute to read; None = unweighted.
+
+    def to_igraph_weighted(G):
+        iG = to_igraph(G)
+        iG.es["weight"] = ([1 if w is None else w for w in iG.es[weight]]
+                           if weight in iG.es.attributes() else 1)
+        return iG
 
     if is_static_graph(graph):
-        iG = to_igraph(graph)
+        iG = to_igraph_weighted(graph)
         vertex_id_attr = "_nx_name" if vertex_id_attr is None else vertex_id_attr
     elif is_temporal_graph(graph):
-        iG = [to_igraph(g) for g in graph]
+        iG = [to_igraph_weighted(G) for G in graph]
         vertex_id_attr = "_nx_name" if vertex_id_attr is None else vertex_id_attr
     else:
         # Assume the input graph is already an igraph object.
@@ -137,6 +144,11 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
     # Optimizer function; defaults to ModularityVertexPartition if unset.
     opt = kwargs.pop("partition_type", la.ModularityVertexPartition)
 
+    # NOTE: leidenalg reads edge weights from `weights`, and couplings from `weight_attr`.
+    weights = None
+    if is_static_graph(graph) or is_temporal_graph(graph):
+        weights = "weight" if "weights" in signature(opt).parameters else None
+
     defaults = {
         "vertex_id_attr": vertex_id_attr,  #   str
         "n_iterations": 2,                 #   int
@@ -146,7 +158,7 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
         "edge_type_attr": "type",          #   str
         "weight_attr": "weight",           #   str
         "initial_membership": None,        #   Optional[List[int]]
-        "weights": None,                   #   Optional[str]
+        "weights": weights,                #   Optional[str]
         "seed": None,                      #   Optional[int]
     }
     # Inspect the function signature to filter out unsupported keyword arguments.
