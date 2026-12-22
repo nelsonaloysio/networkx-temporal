@@ -71,6 +71,8 @@
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
 - Function `from_unrolled` returning wrong time steps and dropping empty snapshots.
 - Function `generate_community_matrix` dropping columns of trailing empty communities.
+- Function `leiden_communities`: raise `ValueError` for temporal graphs if `backend='cugraph'`;
+  consider edge weights in static graphs if `backend='leidenalg'`; accepts `weight` parameter.
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.

@@ -10,7 +10,7 @@ from ....typing import TemporalGraph, StaticGraph
 from .temporal import leiden_communities_temporal
 from ...gpu import _NX_GPU_AUTOCONFIG, _NX_CUGRAPH_AUTOCONFIG
 from ....typing import TemporalGraph, StaticGraph, Literal
-from ....utils import is_static_graph, is_temporal_graph
+from ....utils import is_static_graph, is_temporal_graph, _is_ordered_iterable
 
 _BACKEND = Literal["networkx_temporal", "leidenalg", "cugraph"]
 _BACKENDS = list(_BACKEND.__args__)
@@ -48,8 +48,8 @@ def leiden_communities(
 
     .. seealso::
 
-        The `Examples → GPU acceleration → Leiden communities
-        <../examples/gpu.html#leiden-communities>`__ page for examples.
+        The `Examples → Community detection → Leiden communities
+        <../examples/community.html#leiden-communities>`__ page for examples.
 
     .. [1] V. A. Traag, L. Waltman, N. J. van Eck (2019).
        From Louvain to Leiden: guaranteeing well-connected communities.
@@ -140,7 +140,7 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
         raise ValueError("leidenalg: requires setting `vertex_id_attr` for temporal graphs.")
 
     # Select function based on whether input is a single graph or a sequence of graphs.
-    fnc = la.find_partition_temporal if isinstance(iG, list) else la.find_partition
+    fnc = la.find_partition_temporal if _is_ordered_iterable(iG) else la.find_partition
     # Optimizer function; defaults to ModularityVertexPartition if unset.
     opt = kwargs.pop("partition_type", la.ModularityVertexPartition)
 
