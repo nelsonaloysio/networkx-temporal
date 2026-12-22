@@ -1,5 +1,7 @@
 from typing import List, Optional, Union
 
+import numpy as np
+
 from ..types import is_static_graph, is_temporal_graph
 from ...typing import StaticGraph, TemporalGraph
 
@@ -31,7 +33,7 @@ def to_cugraph(
         ) from e
 
     if is_temporal_graph(graph):
-        return [_to_cugraph(g) for g in graph]
+        return [to_cugraph(g) for g in graph]
 
     if nodelist:
         graph = graph.subgraph(nodelist)
