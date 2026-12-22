@@ -238,12 +238,17 @@ def leiden_communities_temporal(
             # Gain of not moving, for every node: the null term against the rest
             # of its community, plus its connection to it. Nodes without an own
             # pair (no self-loop, no neighbour left in their community) keep the
-            # negative null term instead of defaulting to zero.
-            stay = -(_row_dot(lv.Dc, volume, keys_vol, lv.idx, comm, n_slices, lv.simple)
-                     - lv.self_null)
-            conn_own = xp.zeros(n, dtype=xp.float64)
-            conn_own[node[own]] = conn[own]       # At most one own pair per node.
-            stay = stay + conn_own
+            # negative null term instead of defaulting to zero. An own pair's gain is
+            # already in ``gain``, so only nodes without one expand their row of D.
+            # Non-own triples scatter to a dummy slot ``n``: no boolean mask, no sync.
+            slot = xp.where(own, node, n)
+            stay = xp.zeros(n + 1, dtype=xp.float64)
+            stay[slot] = gain                     # At most one own pair per node.
+            lone = xp.ones(n + 1, dtype=bool)
+            lone[slot] = False
+            stay, lone = stay[:n], lone[:n]
+            stay = xp.where(lone, lv.self_null - _row_dot(
+                lv.Dc, volume, keys_vol, lv.idx, comm, n_slices, lv.simple, mask=lone), stay)
 
             delta = best - stay
             moving = xp.nonzero((target >= 0) & (target != comm) & (delta > epsilon))[0]
@@ -258,7 +263,7 @@ def leiden_communities_temporal(
             comm[movers] = target[movers]
 
         if log.getLogger().isEnabledFor(log.DEBUG):
-            log.info("Local moving: %d sweep(s), quality %.6f", sweeps, float(best_q))
+            log.debug("Local moving: %d sweep(s), quality %.6f", sweeps, float(best_q))
         if not bool(last_is_best):
             return best_comm, None, sweeps
         return comm, state, sweeps
@@ -280,10 +285,11 @@ def leiden_communities_temporal(
         conn_comm[rn[rown]] = rconn[rown]  # One own pair per node; no atomics.
 
         # Check if each node is well-connected to the rest of its community.
-        node_ok = (conn_comm - (
-            _row_dot(lv.Dc, vol_comm, keys_comm, lv.idx, comm, n_slices, lv.simple)
-            - lv.self_null
-        )) >= -epsilon
+        # Per-node null term against its community, reused by every sweep below:
+        # summed over a part's members (all in the same community), it is the
+        # part's null term against that community.
+        null_node = _row_dot(lv.Dc, vol_comm, keys_comm, lv.idx, comm, n_slices, lv.simple)
+        node_ok = (conn_comm - (null_node - lv.self_null)) >= -epsilon
 
         # Intra-community adjacency: refinement only ever merges within a
         # community, so cross-community entries (edges and couplings) are dropped
@@ -321,9 +327,10 @@ def leiden_communities_temporal(
             xpx.scatter_add(internal, cand[own_sub], conn[own_sub])
             total = xp.zeros(n, dtype=xp.float64)
             xpx.scatter_add(total, part[node], conn)
+            null_sub = xp.zeros(n, dtype=xp.float64)
+            xpx.scatter_add(null_sub, part, null_node)
             sub_ok = ((total - internal) - (
-                _row_dot(vol_sub_c, vol_comm, keys_comm, lv.idx, comm, n_slices, False)
-                - self_dot_scaled(vol_sub_c, vol_sub, sub_rows)
+                null_sub - self_dot_scaled(vol_sub_c, vol_sub, sub_rows)
             )) >= -epsilon
 
             # Only singleton, well-connected nodes merge along an edge into a
@@ -448,7 +455,7 @@ def leiden_communities_temporal(
     if is_static_graph(graph) or is_temporal_graph(graph):
         if graph.is_directed():
             raise NotImplementedError("Directed graphs are not currently supported.")
-        log.info("Building supra-adjacency matrix...")
+        log.debug("Building supra-adjacency matrix...")
         adj, offsets = to_supra_adjacency_matrix(
             graph,
             weight=weight,
@@ -456,7 +463,7 @@ def leiden_communities_temporal(
             return_offsets=True,
             device=device,
         )
-        log.info("Supra-adjacency matrix built: %d nodes, %d edges.", adj.shape[0], adj.nnz)
+        log.debug("Supra-adjacency matrix built: %d nodes, %d edges.", adj.shape[0], adj.nnz)
 
     # ...or assume graph is already a sparse CuPy (GPU) or SciPy (CPU) CSR matrix.
     n_nodes = adj.shape[0]
@@ -552,7 +559,7 @@ def leiden_communities_temporal(
             else:
                 comm = relabel(comm, n)
                 part, r_sweeps = comm.copy(), 0
-            log.info("Leiden iteration %d, level %d/%d: %d moving sweep(s), %d split(s), "
+            log.debug("Leiden iteration %d, level %d/%d: %d moving sweep(s), %d split(s), "
                       "%d refinement sweep(s).", it, levels, max_levels, sweeps, n_split, r_sweeps)
 
             n_parts = int(part.max()) + 1
@@ -571,7 +578,7 @@ def leiden_communities_temporal(
             D = volumes(lv, part, n_parts)
             compose = part[compose]
             comm = relabel(seed_part, n)
-            log.info("Leiden iteration %d, level %d/%d coarsening done: %d super-nodes.",
+            log.debug("Leiden iteration %d, level %d/%d coarsening done: %d super-nodes.",
                       it, levels, max_levels, n_parts)
 
         # Objective of this iteration's partition, on the last level's (small) graph,
@@ -581,7 +588,7 @@ def leiden_communities_temporal(
         if lv is None or lv.adj is not adj:
             lv = make_level(adj, D)
         q = float(quality(lv, comm)) / (two_mu if two_mu > 0 else 1.0)
-        log.info("Leiden iteration %d finished after %d/%d levels: Q = %.5f.",
+        log.debug("Leiden iteration %d finished after %d/%d levels: Q = %.5f.",
                   it, levels, max_levels, q)
 
         # NOTE: Q is normalized, so here we use _EPS instead of rescaled `epsilon`.
@@ -735,7 +742,7 @@ def _gather(keys, data, query):
     return xp.where(keys[pos] == query, data[pos], data.dtype.type(0))
 
 
-def _row_dot(A, B, keys_B, rows_a, rows_b, n_cols, one_per_row=None):
+def _row_dot(A, B, keys_B, rows_a, rows_b, n_cols, one_per_row=None, mask=None):
     """ Per-pair sparse row inner product :math:`\\sum_t A[a_e, t] \\, B[b_e, t]`.
 
     Cap on the expansion buffer of a single ``_row_dot`` block in entries by _BUDGET.
@@ -748,6 +755,9 @@ def _row_dot(A, B, keys_B, rows_a, rows_b, n_cols, one_per_row=None):
     ``one_per_row`` is passed explicitly at every call site to avoid the
     ``(diff(indptr) == 1).all()`` device sync; the ``None`` auto-detect is kept
     only as a fallback and short-circuits host-side on ``nnz != n_rows``.
+
+    ``mask`` (boolean, one per pair) skips the expansion of unmasked pairs, whose
+    output is then zero; it is ignored on the fast path, where a pair costs one gather.
     """
     xp, xpx = _module_of(A.data)
     m = rows_a.shape[0]
@@ -766,6 +776,8 @@ def _row_dot(A, B, keys_B, rows_a, rows_b, n_cols, one_per_row=None):
 
     indptr = A.indptr.astype(xp.int64)
     counts = xp.diff(indptr)[rows_a]
+    if mask is not None:
+        counts = counts * mask
     ends = xp.cumsum(counts)
     total = int(ends[-1])
     if total == 0:
