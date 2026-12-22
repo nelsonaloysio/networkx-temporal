@@ -13,6 +13,7 @@
 
 ### Added
 - Argument `name` to `add_snapshot`; label-based index support to `pop`.
+- Argument `method` in `to_unrolled`; defaults to `'time-ordered'` (Kim & Anderson, 2012).
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
 - Backend `datashader` to `drawing` module; recommended for larger networks.
 - New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
@@ -39,6 +40,8 @@
   attributes `node_attrs` and `edge_attrs` if either is set (was a 1- or 2-tuple before).
 - Argument `isolates` of `to_events` returns the nodes of each snapshot without node attributes.
 - Functions `{dynamic_,}stochastic_block_model` with `as_events=True` return `TemporalEvents`.
+- Function `to_unrolled`: `node_copies='fill'` adds copies only up to the last time step of each
+  node (was the same as `'persist'` for nodes with more than one).
 - Functions `degree`, `in_degree`, and `out_degree` return NetworkX degrees for static graphs.
 - Functions `is_{events,frozen,static,temporal,unrolled}...`: definitions moved to `utils` module.
 - Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
@@ -75,7 +78,8 @@
 - Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
-- Function `from_unrolled` returning wrong time steps and dropping empty snapshots.
+- Function `from_unrolled` returning wrong time steps and dropping empty snapshots; also restores
+  graphs unrolled by previous versions, with couplings marked as `coupling`.
 - Function `generate_community_matrix` dropping columns of trailing empty communities.
 - Function `leiden_communities`: raise `ValueError` for temporal graphs if `backend='cugraph'`;
   consider edge weights in static graphs if `backend='leidenalg'`; accepts `weight` parameter.
