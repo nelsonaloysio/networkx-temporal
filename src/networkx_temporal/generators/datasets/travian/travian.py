@@ -75,7 +75,7 @@ def travian_graph(
     :note: Original dataset available at: `Intelligent Agents Lab (UCF)
         <https://ial.eecs.ucf.edu/travian.php>`__.
     """
-    if edgetype not in ("attacks", "messages", "trades", None):
+    if edgetype is not None and edgetype not in ("attacks", "messages", "trades"):
         raise ValueError("Invalid edge type, expects 'attacks', 'messages', or 'trades' if set.")
 
     TG = temporal_graph(directed=True, multigraph=True)

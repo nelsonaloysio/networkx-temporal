@@ -18,8 +18,6 @@ def is_events_graph(obj: Any) -> bool:
 
     :param obj: Object to check.
     """
-    if not _is_iterable(obj):
-        raise ValueError(f"Expected `events` to be a list, received: {type(obj)}.")
     events = obj
     # (u, v, t)
     if len(events[0]) == 3 and all(_is_int(e[2]) for e in events):
@@ -45,8 +43,6 @@ def is_events_multigraph(obj: Any) -> bool:
 
     :param obj: Object to check.
     """
-    if not _is_iterable(obj):
-        raise ValueError(f"Expected `events` to be a list, received: {type(obj)}.")
     events = obj
     # (u, v, t)
     if len(events[0]) == 3:
