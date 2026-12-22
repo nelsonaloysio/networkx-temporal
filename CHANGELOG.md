@@ -81,6 +81,7 @@
 - Function `from_unrolled` returning wrong time steps and dropping empty snapshots; also restores
   graphs unrolled by previous versions, with couplings marked as `coupling`.
 - Function `generate_community_matrix` dropping columns of trailing empty communities.
+- Function `generate_degree_vector`: fixed setting `mu=0` OR defaulting to `(max-min)/2`.
 - Function `leiden_communities`: raise `ValueError` for temporal graphs if `backend='cugraph'`;
   consider edge weights in static graphs if `backend='leidenalg'`; accepts `weight` parameter.
 - Function `modularity`: `spectral=True` failing for temporal graphs.

@@ -400,7 +400,7 @@ def generate_degree_vector(
             d = np.array(d, dtype=int)
         elif phi:
             # Sample from a normal distribution.
-            mean = mu or (d_min + d_max) / 2
+            mean = mu if mu is not None else (d_min + d_max) / 2
             std_dev = (d_max - d_min) / phi
             d = rng.normal(mean, std_dev, num)
             d = np.clip(d, d_min, d_max).astype(int)
