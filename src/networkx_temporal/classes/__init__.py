@@ -9,6 +9,7 @@ Classes and functions for temporal graph objects.
     TemporalDiGraph
     TemporalMultiGraph
     TemporalMultiDiGraph
+    TemporalEvents
     TemporalABC
 
 .. rubric:: Functions - Summary
@@ -17,15 +18,18 @@ Classes and functions for temporal graph objects.
 
     temporal_graph
     empty_graph
-    all_neighbors
     compose
     compose_all
+    create_empty_copy
+    relabel_nodes
+    set_edge_attributes
+    set_node_attributes
+    subgraph
     edge_subgraph
-    from_multigraph
+    all_neighbors
     isolates
     neighbors
-    relabel_nodes
-    subgraph
+    from_multigraph
     to_multigraph
 
 .. rubric:: Classes
@@ -50,8 +54,9 @@ Classes and functions for temporal graph objects.
 
 from .abc import TemporalABC
 from .digraph import TemporalDiGraph
-from .factory import temporal_graph, empty_graph
 from .functions import (
+    temporal_graph,
+    empty_graph,
     all_neighbors,
     compose,
     compose_all,
@@ -69,12 +74,14 @@ from .functions import (
 from .graph import TemporalGraph
 from .multidigraph import TemporalMultiDiGraph
 from .multigraph import TemporalMultiGraph
+from .events import TemporalEvents
 
 __all__ = (
     "TemporalGraph",
     "TemporalDiGraph",
     "TemporalMultiGraph",
     "TemporalMultiDiGraph",
+    "TemporalEvents",
     "TemporalABC",
     "temporal_graph",
     "empty_graph",

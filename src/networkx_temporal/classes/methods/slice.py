@@ -4,11 +4,12 @@ from warnings import warn
 
 import pandas as pd
 
-from ..typing import Literal, TemporalGraph
-from ..utils import _is_int
+from ..functions import _edge_subgraph
+from ...typing import Literal, TemporalGraph
+from ...utils import _is_int
 
 
-def slice(
+def _slice(
     self: TemporalGraph,
     bins: Optional[int] = None,
     attr: Optional[Union[str, list, dict, pd.DataFrame, pd.Series]] = None,
@@ -313,7 +314,7 @@ def slice(
     if len(edges) > 0:
         edge_tuples = list(edges.itertuples(index=False, name=None))
         edge_lists = [[edge_tuples[i] for i in index] for index in indices]
-        graphs = [G.edge_subgraph(e) if as_view else _edge_subgraph_copy(G, e) for e in edge_lists]
+        graphs = [G.edge_subgraph(e) if as_view else _edge_subgraph(G, e) for e in edge_lists]
     else:
         graphs = [G.subgraph(index) if as_view else G.subgraph(index).copy() for index in indices]
 
@@ -332,41 +333,3 @@ def slice(
         TG.index = [str(c) for c in cats]
     return TG
 
-
-def _edge_subgraph_copy(G, edge_list):
-    """ Builds a standalone copy of ``G.edge_subgraph(edge_list)`` straight from the edge list.
-
-    Equivalent to ``G.edge_subgraph(edge_list).copy()``, but avoids iterating the view, whose
-    filters scan the whole parent graph (``O(|E|)`` per snapshot instead of ``O(|E_t|)``).
-    Fills the adjacency dictionaries directly, as ``nx.Graph.copy`` does, skipping the per-edge
-    checks of ``add_edges_from``. Attribute dictionaries are shallow-copied.
-    """
-    H = G.__class__()
-    H.graph.update(G.graph)
-
-    directed, multigraph = G.is_directed(), G.is_multigraph()
-
-    Gnode, Gadj = G._node, G._adj
-    Hnode, Hsucc = H._node, H._adj
-
-    Hpred = H._pred if directed else Hsucc
-
-    for e in edge_list:
-        for n in e[:2]:
-            if n not in Hnode:
-                Hnode[n] = Gnode[n].copy()
-                Hsucc[n] = {}
-                if directed:
-                    Hpred[n] = {}
-
-    if multigraph:
-        for u, v, k in edge_list:
-            keydict = Hsucc[u].get(v)
-            if keydict is None:
-                keydict = Hsucc[u][v] = Hpred[v][u] = {}
-            keydict[k] = Gadj[u][v][k].copy()
-    else:
-        for u, v in edge_list:
-            Hsucc[u][v] = Hpred[v][u] = Gadj[u][v].copy()
-
-    return H

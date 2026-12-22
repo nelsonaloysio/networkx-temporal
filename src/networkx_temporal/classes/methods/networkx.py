@@ -1,25 +1,19 @@
-from collections.abc import Iterable
 from functools import wraps
 from inspect import signature
 from typing import Any, Callable, List, Optional, Union
 
 import networkx as nx
 
-from ..typing import Literal, TemporalGraph, StaticGraph
+from ..functions import _copy, _degree
+from ...typing import StaticGraph, TemporalGraph
 
 
-def _wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
+def _wraps(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
     """ Return a wrapper function for methods inherited from a static NetworkX graph.
-
-    If the output of a function decorated by this wrapper is a list of booleans
-    or None values, returns a single boolean or None value instead. This wrapper
-    is used to decorate NetworkX inherited functions for graph snapshots.
-
-    :param cls: Temporal graph class.
-    :param name: Method name to decorate.
     """
     @wraps(getattr(G, name))
     def wrapped(*args, **kwargs):
+        # NOTE: if all(r for r in returns) == x: returns single None or boolean
         returns = list(G.__getattribute__(name)(*args, **kwargs) for G in TG)
         if all(r is None for r in returns):
             return None
@@ -28,8 +22,8 @@ def _wrapper(TG: TemporalGraph, G: StaticGraph, name: str) -> Callable:
         if all(r is False for r in returns):
             return False
         return returns
-    # Preserve method's surface signature or fall back to *args, **kwargs.
     try:
+        # NOTE: preserve method's surface signature or fall back to *args, **kwargs.
         wrapped.__signature__ = signature(getattr(G, name), follow_wrapped=False)
     except (TypeError, ValueError):
         pass
@@ -81,30 +75,26 @@ out_degree.__doc__ += "\n:meta private:"
 
 
 @wraps(nx.Graph.remove_edges_from)
-def remove_edges_from(self: TemporalGraph, edges: Union[list, List[list]]) -> None:
-    if not isinstance(edges, list):
-        raise TypeError(f"Argument `edges` must be a list, received: {type(edges)}.")
+def remove_edges_from(self: TemporalGraph, edges: List[list]) -> None:
     if len(edges) != len(self):
         raise ValueError(
             "Argument `edges` must be a list of edges or a list of lists of edges "
             "with the same length as the temporal graph."
         )
     for t, G in enumerate(self):
-        G.remove_edges_from(edges[t] if isinstance(edges[0], list) else edges)
+        G.remove_edges_from(edges[t])
 remove_edges_from.__doc__ += "\n:meta private:"
 
 
 @wraps(nx.Graph.remove_nodes_from)
-def remove_nodes_from(self: TemporalGraph, nodes: Union[list, List[list]]) -> None:
-    if not isinstance(nodes, list):
-        raise TypeError(f"Argument `nodes` must be a list, received: {type(nodes)}.")
+def remove_nodes_from(self: TemporalGraph, nodes: List[list]) -> None:
     if len(nodes) != len(self):
         raise ValueError(
             "Argument `nodes` must be a list of nodes or a list of lists of nodes "
             "with the same length as the temporal graph."
         )
     for t, G in enumerate(self):
-        G.remove_nodes_from(nodes[t] if isinstance(nodes[0], list) else nodes)
+        G.remove_nodes_from(nodes[t])
 remove_nodes_from.__doc__ += "\n:meta private:"
 
 
@@ -112,7 +102,7 @@ remove_nodes_from.__doc__ += "\n:meta private:"
 def to_directed(self: TemporalGraph, as_view: Optional[bool] = True) -> TemporalGraph:
     if as_view is not None and not isinstance(as_view, bool):
         raise TypeError("Argument `as_view` must be either True or False.")
-    from . import TemporalDiGraph, TemporalMultiDiGraph
+    from .. import TemporalDiGraph, TemporalMultiDiGraph
     return _copy(
         self,
         [G.to_directed(as_view=as_view) for G in self],
@@ -125,50 +115,10 @@ to_directed.__doc__ += "\n:meta private:"
 def to_undirected(self: TemporalGraph, as_view: Optional[bool] = True) -> TemporalGraph:
     if as_view is not None and not isinstance(as_view, bool):
         raise TypeError("Argument `as_view` must be either True or False.")
-    from . import TemporalGraph, TemporalMultiGraph
+    from .. import TemporalGraph, TemporalMultiGraph
     return _copy(
         self,
         [G.to_undirected(as_view=as_view) for G in self],
         TemporalMultiGraph if self.is_multigraph() else TemporalGraph,
     )
 to_undirected.__doc__ += "\n:meta private:"
-
-
-def _copy(
-    TG: TemporalGraph,
-    graphs: List[StaticGraph],
-    cls: Optional[type] = None,
-) -> TemporalGraph:
-    """ Returns a temporal graph of class ``cls`` (defaults to that of ``TG``) with the given
-    snapshots, keeping the graph attributes and index of ``TG``.
-    """
-    TG_ = (cls or TG.__class__)(t=0)
-    TG_.graphs = graphs
-    TG_._graph = TG.graph.copy()
-    TG_.index = TG.index
-    return TG_
-
-
-def _degree(
-    self: TemporalGraph,
-    degree: Literal["degree", "in_degree", "out_degree"],
-    nbunch: Any = None,
-    weight: Optional[str] = None,
-) -> list:
-    """ Return the degree view of a temporal graph.
-    """
-    if degree not in ("degree", "in_degree", "out_degree"):
-        raise ValueError("Argument `degree` not in ('degree', 'in_degree', 'out_degree').")
-
-    # A single node if it is a node of any snapshot; otherwise, an iterable of nodes.
-    single = nbunch is not None and any(nbunch in G for G in self)
-    if nbunch is not None and not single:
-        if not isinstance(nbunch, Iterable):
-            return [None] * len(self)  # Not a node of any snapshot.
-        nbunch = list(nbunch)
-
-    # A number for a node in `G`, a view for many nodes, or None for a node not in `G`.
-    return [
-        None if single and nbunch not in G else getattr(G, degree)(nbunch, weight=weight)
-        for G in self
-    ]
