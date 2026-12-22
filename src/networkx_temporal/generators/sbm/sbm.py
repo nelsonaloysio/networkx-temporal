@@ -81,7 +81,7 @@ def stochastic_block_model(
         >>>
         >>> print(G)
 
-        MultiGraph with 44 nodes and 89 edges
+        MultiGraph with 44 nodes and 74 edges
 
     .. code-block:: python
 
@@ -91,6 +91,22 @@ def stochastic_block_model(
         ...         node_size=75,
         ...         node_color=tx.get_node_attributes(G, "community", index=False),
         ...         title=str(G))
+
+
+    For large graphs, passing ``as_events=True`` returns an edge list of temporal interactions:
+
+    .. code-block:: python
+
+        >>> ETG = tx.generators.stochastic_block_model(
+        ...     B=B, z=z,
+        ...     node_attrs=True,
+        ...     as_events=True,
+        ...     seed=42
+        ... )
+        >>> # TG == tx.from_events(ETG)
+        >>> print(ETG)
+
+        TemporalEvents(117 events, node_attrs=True, edge_attrs=False)
 
     .. image:: ../../assets/figure/generators/stochastic_block_model.png
        :align: center
@@ -129,7 +145,8 @@ def stochastic_block_model(
     :param str distribution: Edge sampling distribution, either ``'poisson'`` (default) or
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
-    :param as_events: If ``True``, returns a tuple ``(E, C)`` instead of a temporal graph,
+    :param as_events: If ``True``, returns a
+        :class:`~networkx_temporal.classes.TemporalEvents` instead of a temporal graph,
         Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
         If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.
@@ -137,7 +154,7 @@ def stochastic_block_model(
     :note: Wrapper for :func:`~networkx_temporal.generators.dynamic_stochastic_block_model`
         with ``t=1``.
     """
-    return dynamic_stochastic_block_model(
+    result = dynamic_stochastic_block_model(
         B, z, d, d_out,
         directed=directed,
         multigraph=multigraph,
@@ -147,4 +164,5 @@ def stochastic_block_model(
         distribution=distribution,
         as_events=as_events,
         seed=seed,
-    )[0]
+    )
+    return result if as_events else result[0]

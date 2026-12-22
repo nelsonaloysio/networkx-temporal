@@ -33,6 +33,12 @@
 - Function `is_frozen{_graph}` no longer raises exception if input is not a static/temporal graph.
 - Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
 - Function `temporal_degree` returns `None` for nodes not in any snapshot (instead of `{}`).
+- Function `from_events` accepts `node_attrs` only as `{t: {node: attrs}}` (was a list with one
+  element per event); other formats raise `TypeError`, as they may change the graph.
+- Function `to_events` returns a list of events, or a `TemporalEvents` (a `list` subclass) with
+  attributes `node_attrs` and `edge_attrs` if either is set (was a 1- or 2-tuple before).
+- Argument `isolates` of `to_events` returns the nodes of each snapshot without node attributes.
+- Functions `{dynamic_,}stochastic_block_model` with `as_events=True` return `TemporalEvents`.
 - Functions `degree`, `in_degree`, and `out_degree` return NetworkX degrees for static graphs.
 - Functions `is_{events,frozen,static,temporal,unrolled}...`: definitions moved to `utils` module.
 - Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
