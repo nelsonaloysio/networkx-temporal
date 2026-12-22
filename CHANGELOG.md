@@ -99,9 +99,6 @@
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
   and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.
 
-### Removed
-- Parameter `sparse` from `stochastic_block_model` and `dynamic_{sbm,stochastic_block_model}`.
-
 ## \[1.4.5\] - 09-11-2026
 
 ### Added

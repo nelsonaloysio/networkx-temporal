@@ -34,6 +34,7 @@ def dynamic_stochastic_block_model(
     create_using: Optional[Union[TemporalGraph, StaticGraph]] = None,
     distribution: _DISTRIBUTION = "poisson",
     as_events: bool = False,
+    sparse: Optional[bool] = None,
     seed: Optional[int] = None,
 ) -> Union[TemporalGraph, TemporalEvents]:
     """ Generates a dynamic stochastic block model graph.
@@ -205,6 +206,9 @@ def dynamic_stochastic_block_model(
             raise ValueError("Number of snapshots `t` must be a positive integer.")
     if create_using is not None and (directed is not None or multigraph is not None):
         raise ValueError("Argument `create_using` is exclusive with `multigraph` and `directed`.")
+    if sparse is not None:
+        warn("Parameter `sparse` is deprecated and will be removed in future versions.",
+            DeprecationWarning)
 
     if isinstance(create_using, type):
         create_using = create_using()
@@ -216,17 +220,19 @@ def dynamic_stochastic_block_model(
         multigraph = True
     if directed is None:
         directed = d_out is not None
-    if not directed and not np.allclose(B, B.T):
-        raise ValueError("Block matrix `B` must be symmetric for undirected graphs.")
 
     create_using = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")
 
     if d_out is not None and not directed:
         raise ValueError("Argument `d_out` requires a directed graph.")
+
     # Block matrix as a dense float array (k x k, always small).
     B = B.toarray() if sp.issparse(B) else np.asarray(B, dtype=float)
     if B.ndim != 2 or B.shape[0] != B.shape[1]:
         raise ValueError("Block matrix `B` must be square.")
+    if not directed and not np.allclose(B, B.T):
+        raise ValueError("Block matrix `B` must be symmetric for undirected graphs.")
+
     if distribution not in _DISTRIBUTIONS:
         raise ValueError(f"Invalid distribution '{distribution}'. Must be one of {_DISTRIBUTIONS}.")
     if np.any(B < 0):
