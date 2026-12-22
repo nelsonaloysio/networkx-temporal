@@ -9,14 +9,13 @@ from ...typing import StaticGraph
 
 
 def _datashader_layouts() -> list:
-    """ Returns names of available Datashader layout algorithms, prefixed with ``datashader_``.
+    """ Returns names of available Datashader layout algorithms, e.g., ``'forceatlas2_layout'``.
     """
     try:
         from datashader import layout as ds_layouts
     except ImportError:
         return []
-
-    return [f"datashader_{name}" for name in dir(ds_layouts) if name.endswith("_layout")]
+    return [name for name in dir(ds_layouts) if name.endswith("_layout")]
 
 
 @lru_cache(maxsize=None)

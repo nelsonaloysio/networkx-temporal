@@ -16,6 +16,7 @@
 - Argument `method` in `to_unrolled`; defaults to `'time-ordered'` (Kim & Anderson, 2012).
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
 - Backend `datashader` to `drawing` module; recommended for larger networks.
+- Backend `cugraph` to `drawing.layout` submodule; supported/tested only with `force_atlas2`.
 - New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
 - Parallelized Leiden on CPU and GPU with `leiden_communities_temporal` (NumPy/SciPy and CuPy).
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
