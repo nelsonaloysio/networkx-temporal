@@ -768,7 +768,7 @@ def test_unrolled_graph():
     for attrs in (None, False, True):
         for directed, multigraph, delta, copies, couplings, via in itertools.product(
             (True, False), (True, False), (0, 1, 2, "dur"), (None, "fill", "persist", "all"),
-            (True, False), ("memory", "graphml"),
+            (True, False), ("time_ordered", "edges"),
         ):
             total += 1
             TG = tx.temporal_graph(t=5, directed=directed, multigraph=multigraph)

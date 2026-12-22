@@ -172,7 +172,7 @@ def to_unrolled(
     node_index: Optional[list] = None,
     node_attrs: Optional[Union[str, list, bool]] = None,
     edge_attrs: Optional[Union[str, list, bool]] = None,
-    method: Literal["time-ordered", "edges"] = "time-ordered",
+    method: Literal["time_ordered", "edges"] = "time_ordered",
 ) -> StaticGraph:
     """ Returns an unrolled temporal graph.
 
@@ -253,7 +253,7 @@ def to_unrolled(
         If ``True``, keeps all edge attributes.
     :param method: Nodes and edges added from snapshots, before any ``node_copies``.
 
-        - ``'time-ordered'``: add all nodes at the time step of their snapshots, and link
+        - ``'time_ordered'``: add all nodes at the time step of their snapshots, and link
           undirected edges both ways if ``delta`` is set, as in [1]_. Default.
 
         - ``'edges'``: add only nodes linked by edges, and link undirected edges once.
@@ -279,8 +279,8 @@ def to_unrolled(
             "Argument `node_copies` not in ('all', 'fill', 'persist')."
         )
 
-    if method not in ("time-ordered", "edges"):
-        raise ValueError("Argument `method` not in ('time-ordered', 'edges').")
+    if method not in ("time_ordered", "edges"):
+        raise ValueError("Argument `method` not in ('time_ordered', 'edges').")
 
     if node_index is not None:
         # Labels as strings, as in the unrolled graph.
@@ -303,7 +303,7 @@ def to_unrolled(
     nodes = {
         f"{n}_{t}": _select(data, node_attrs) for t in T for n, data in TG[t].nodes(data=True)
     }
-    if method == "time-ordered":
+    if method == "time_ordered":
         UTG.add_nodes_from(nodes)
 
     # Edges keep their keys (if multigraph) and selected data, as recovered by `from_unrolled`.
@@ -320,7 +320,7 @@ def to_unrolled(
                     f"with non-negative integer values; received: {d}."
                 )
             # Undirected edges link both nodes to the later time step, as in Kim & Anderson (2012).
-            both = method == "time-ordered" and d and u != v and not TG.is_directed()
+            both = method == "time_ordered" and d and u != v and not TG.is_directed()
             for u, v in ((u, v), (v, u)) if both else ((u, v),):
                 UTG.add_edge(f"{u}_{t}", f"{v}_{t+d}", *key, **_select(data, edge_attrs))
             d_max = max(d_max, d)
