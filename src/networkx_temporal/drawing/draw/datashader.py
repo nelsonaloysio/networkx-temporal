@@ -1,18 +1,25 @@
 from collections.abc import Mapping
 from inspect import signature
-from numbers import Integral, Real
 from typing import Callable, List, Optional, Union
 
 import networkx as nx
 import numpy as np
 import pandas as pd
 
-from .layout import _layout_func
-from .networkx import (
-    _check_opts, _get_axes, _get_edge_labels, _get_node_labels, _get_opts, _get_title
+from .draw import (
+    _check_opts,
+    _get_axes,
+    _get_color_map,
+    _get_edge_labels,
+    _get_layout_opts,
+    _get_node_labels,
+    _get_opts,
+    _get_title,
+    _get_values,
 )
-from ..typing import Figure, StaticGraph, TemporalGraph
-from ..utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
+from ..layout import _layout_func
+from ...typing import Figure, StaticGraph, TemporalGraph
+from ...utils import is_static_graph, is_temporal_graph, _is_int, _is_sequence
 
 _NODE_OPTS = {
     "node_color": "tab:red",
@@ -55,7 +62,15 @@ _EDGE_LABEL_OPTS = {
     "font_color": "black",
 }
 
-_CANVAS_OPTS = ("plot_width", "plot_height", "x_range", "y_range", "padding", "dpi", "interpolation")
+_CANVAS_OPTS = (
+    "plot_width",
+    "plot_height",
+    "x_range",
+    "y_range",
+    "padding",
+    "dpi",
+    "interpolation",
+    )
 
 
 def draw_datashader(
@@ -357,7 +372,7 @@ def draw_datashader(
         if pos is not None:
             pos_ = pos if isinstance(pos, Mapping) else pos[t]
         else:
-            opts_ = _get_opts(opts, layout_opts, t=t, sig=layout)
+            opts_ = _get_layout_opts(opts, layout_opts, t=t, layout=layout)
             pos_ = layout(G, **opts_)
 
         # Element-specific drawing: nodes, edges.
@@ -507,64 +522,6 @@ def _get_alpha(opts: dict) -> dict:
     return {"alpha": alpha, "min_alpha": min_alpha}
 
 
-def _get_color_map(values: List[list], cmap=None) -> dict:
-    """ Helper function to map values to hexadecimal colors, consistently across snapshots.
-
-    :param values: List of lists with values per snapshot.
-    :param cmap: Matplotlib colormap name or object for non-color values. Optional.
-    """
-    import matplotlib as mpl
-    from matplotlib.colors import is_color_like, to_hex
-
-    unique = []
-    seen = set()
-    for vs in values:
-        for v in vs:
-            if v not in seen:
-                seen.add(v)
-                unique.append(v)
-
-    mapping = {}
-    others = []
-    for v in unique:
-        if isinstance(v, _Color) or (isinstance(v, (str, tuple)) and is_color_like(v)):
-            mapping[v] = to_hex(v.color if isinstance(v, _Color) else v, keep_alpha=False)
-        elif v is None:
-            mapping[v] = "#d3d3d3"
-        else:
-            others.append(v)
-
-    if not others:
-        return mapping
-
-    # Continuous values (any float) are mapped to a sequential colormap.
-    if all(isinstance(v, Real) for v in others)\
-    and any(not isinstance(v, Integral) for v in others):
-        cmap = mpl.colormaps[cmap or "viridis"] if not callable(cmap) else cmap
-        vmin, vmax = min(others), max(others)
-        for v in others:
-            x = (v - vmin) / (vmax - vmin) if vmax > vmin else 0.5
-            mapping[v] = to_hex(cmap(round(x * 63) / 63), keep_alpha=False)
-        return mapping
-
-    # Categorical values are mapped to a qualitative colormap.
-    try:
-        others = sorted(others)
-    except TypeError:
-        pass
-
-    if cmap is None:
-        cmap = "tab10" if len(others) <= 10 else "tab20"
-    cmap = mpl.colormaps[cmap] if not callable(cmap) else cmap
-
-    N = getattr(cmap, "N", 256)
-    for i, v in enumerate(others):
-        mapping[v] = to_hex(
-            cmap(i % N if N <= 20 else i / max(1, len(others) - 1)), keep_alpha=False)
-
-    return mapping
-
-
 def _get_ranges(pos: dict, width: int, height: int, padding: float,
                 x_range: Optional[tuple] = None, y_range: Optional[tuple] = None):
     """ Helper function to compute canvas limits with a margin in pixels.
@@ -591,55 +548,6 @@ def _get_ranges(pos: dict, width: int, height: int, padding: float,
         xy[:, 1].min(), xy[:, 1].max(), height)
 
     return x_range, y_range
-
-
-def _get_values(G, color, kind: str = "nodes") -> list:
-    """ Helper function to get one color value per node or edge.
-
-    :param object G: Static NetworkX graph object.
-    :param color: A color, list, dictionary, or attribute name.
-    :param kind: Either ``'nodes'`` or ``'edges'``.
-    """
-    from matplotlib.colors import is_color_like
-
-    elements = list(G.nodes()) if kind == "nodes" else (
-        list(G.edges(keys=True)) if G.is_multigraph() else list(G.edges()))
-    n = len(elements)
-
-    if color is None:
-        color = _NODE_OPTS["node_color"] if kind == "nodes" else _EDGE_OPTS["edge_color"]
-
-    # Attribute name (preferred over color names, e.g., 'w' or 'k', if found in the graph).
-    if isinstance(color, str):
-        data = G.nodes(data=True) if kind == "nodes" else G.edges(data=True)
-        if not is_color_like(color) or any(color in x[-1] for x in data):
-            data = G.nodes(data=color) if kind == "nodes" else G.edges(data=color)
-            return [x[-1] for x in data]
-
-    # Single color.
-    if isinstance(color, (str, tuple)) and is_color_like(color):
-        return [_Color(color)] * n
-
-    # Dictionary keyed by node or edge.
-    if isinstance(color, Mapping):
-        if kind == "nodes":
-            return [color.get(e) for e in elements]
-        values = []
-        for e in elements:
-            v = color.get(e, color.get(e[:2]))
-            if v is None and not G.is_directed():
-                v = color.get((e[1], e[0]))
-            values.append(v)
-        return values
-
-    # List with one value per element.
-    values = list(color)
-    if len(values) != n:
-        raise ValueError(
-            f"Argument `{'node' if kind == 'nodes' else 'edge'}_color` has {len(values)} "
-            f"values, but graph has {n} {kind}."
-        )
-    return values
 
 
 def _shade_nodes(ds, G, canvas, ndf, colors: list, opts: dict, px: int):
@@ -715,18 +623,3 @@ def _shade_edges(ds, G, canvas, ndf, node_index: dict, method: str,
         how=opts.get("how", "eq_hist"),
         **_get_alpha(opts),
     )
-
-
-class _Color:
-    """ Wraps a single color passed as option, so it is not confused with an attribute value.
-    """
-    __slots__ = ("color",)
-
-    def __init__(self, color):
-        self.color = color
-
-    def __eq__(self, other):
-        return isinstance(other, _Color) and self.color == other.color
-
-    def __hash__(self):
-        return hash(("_Color", self.color))

@@ -1,7 +1,8 @@
 from typing import Optional, Union
 
-from .datashader import draw_datashader
-from .networkx import draw_networkx
+from .draw.datashader import draw_datashader
+from .draw.networkx import draw_networkx
+
 from ..typing import Figure, Literal, StaticGraph, TemporalGraph
 
 _BACKEND = Literal["networkx", "datashader"]

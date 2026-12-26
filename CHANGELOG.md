@@ -29,6 +29,7 @@
 - File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
 - Function `centralization` raises `ZeroDivisionError` if `scalar` is zero.
 - Function `community_matrix_from_vector` takes a single vector (was `*vectors`).
+- Function `draw.draw` within `drawing` module moved to `drawing.draw`; top-level import remains.
 - Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
 - Function `from_unrolled` restores graphs from `to_unrolled` (also from files) as multigraphs.
 - Function `generate_degree_vector` accepts a size of zero (returns `[]`), checks `alpha > 1`.
