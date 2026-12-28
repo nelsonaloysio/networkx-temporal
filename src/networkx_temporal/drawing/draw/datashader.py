@@ -6,16 +6,15 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
+from .colors import _get_color_map, _get_color_values
 from .draw import (
     _check_opts,
     _get_axes,
-    _get_color_map,
     _get_edge_labels,
     _get_layout_opts,
     _get_node_labels,
     _get_opts,
     _get_title,
-    _get_values,
 )
 from ..layout import _layout_func
 from ...typing import Figure, StaticGraph, TemporalGraph
@@ -379,8 +378,11 @@ def draw_datashader(
         nopts = _get_opts(_NODE_OPTS, opts, node_opts, t=t)
         eopts = _get_opts(_EDGE_OPTS, opts, edge_opts, t=t)
 
-        ncolor = _get_values(G, nopts.get("node_color"), "nodes") if nodes is not False else None
-        ecolor = _get_values(G, eopts.get("edge_color"), "edges") if edges is not False else None
+        ncolor = _get_color_values(G, nopts.get("node_color"), "nodes"
+                                   ) if nodes is not False else None
+
+        ecolor = _get_color_values(G, eopts.get("edge_color"), "edges"
+                                   ) if edges is not False else None
 
         snapshots.append({
             "pos": pos_,

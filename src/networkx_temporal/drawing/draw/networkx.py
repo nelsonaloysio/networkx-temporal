@@ -4,6 +4,7 @@ from typing import Callable, List, Optional, Union
 
 import networkx as nx
 
+from .colors import _map_colors
 from .draw import (
     _check_opts,
     _get_axes,
@@ -12,7 +13,6 @@ from .draw import (
     _get_node_labels,
     _get_opts,
     _get_title,
-    _map_colors,
 )
 from ..layout import _layout_func
 from ...typing import Figure, StaticGraph, TemporalGraph
