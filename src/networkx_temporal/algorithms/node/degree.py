@@ -29,6 +29,8 @@ def degree(
        Physical Review E, 85(2). doi: `10.1103/PhysRevE.85.026107
        <https://doi.org/10.1103/PhysRevE.85.026107>`__
 
+    .. versionchanged:: 1.5 Returns ``None`` for a node not in any snapshot (was ``{}``).
+
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
     :param nbunch: One or more nodes to return. Optional.
@@ -59,6 +61,8 @@ def in_degree(
     and :math:`\\mathbf{A}` is the adjacency matrix, optionally weighted by an edge-level
     ``weight`` attribute. For multigraphs, edge weights are parallel edge counts, unless ``weight=False``.
 
+    .. versionchanged:: 1.5 Returns ``None`` for a node not in any snapshot (was ``{}``).
+
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
     :param nbunch: One or more nodes to return. Optional.
@@ -88,6 +92,8 @@ def out_degree(
     :math:`G` is a snapshot in the temporal graph :math:`\\mathcal{G}`,
     and :math:`\\mathbf{A}` is the adjacency matrix, optionally weighted by an edge-level
     ``weight`` attribute. For multigraphs, edge weights are parallel edge counts, unless ``weight=False``.
+
+    .. versionchanged:: 1.5 Returns ``None`` for a node not in any snapshot (was ``{}``).
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.

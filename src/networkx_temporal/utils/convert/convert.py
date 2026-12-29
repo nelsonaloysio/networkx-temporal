@@ -95,6 +95,8 @@ def convert(
         To reduce package dependencies and avoid unnecessary imports, the required library is
         imported on function call based on the ``to`` parameter and must be separately installed.
 
+    .. versionchanged:: 1.5 Sequences of static graphs are loaded into a temporal graph by default.
+
     :param object graph: Graph object. Accepts a :class:`~networkx_temporal.classes.TemporalGraph`,
         a single static NetworkX graph, or a list of static NetworkX graphs as input.
     :param str to: Package name to convert the graph. Optional.

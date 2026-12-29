@@ -1,4 +1,5 @@
 from typing import Dict, List, Optional, Tuple, Union
+from warnings import warn
 
 import networkx as nx
 import numpy as np
@@ -201,6 +202,8 @@ def to_adjacency_matrix(
         or ``device='gpu'``, respectively. The resulting matrix can be made dense with
         ``.todense()``.
 
+    .. versionchanged:: 1.5 Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
+
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
     :param weight: Edge attribute name to use as weight.
@@ -325,6 +328,8 @@ def to_supra_adjacency_matrix(
         Supports CPU and GPU computation with SciPy or CuPy, by setting ``device='cpu'`` (default)
         or ``device='gpu'``, respectively. The resulting matrix can be made dense with
         ``.todense()``.
+
+    .. versionchanged:: 1.5 Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
@@ -585,6 +590,46 @@ def temporal_node_similarity(
     return _temporal_matrix(TG.nodes(), method=method, na_diag=na_diag)
 
 
+def temporal_edge_matrix(
+    TG: TemporalGraph,
+    method: Literal["jaccard", "union", "intersect", "overlap", "dice", "geometric"] = "jaccard",
+    na_diag: bool = False,
+) -> List[list]:
+    """ Deprecated alias of :func:`temporal_edge_similarity`, restored from version 1.3.
+
+    .. deprecated:: 1.4.5
+
+        Deprecated in favor of :func:`~networkx_temporal.utils.temporal_edge_similarity`.
+
+    :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object.
+    :param str method: Measure to consider. Default is ``'jaccard'``.
+    :param na_diag: If ``True``, sets diagonal values to ``None``.
+    """
+    warn("Function `temporal_edge_matrix` is deprecated in favor of `temporal_edge_similarity` "
+         "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
+    return temporal_edge_similarity(TG, method=method, na_diag=na_diag)
+
+
+def temporal_node_matrix(
+    TG: TemporalGraph,
+    method: Literal["jaccard", "union", "intersect", "overlap", "dice", "geometric"] = "jaccard",
+    na_diag: bool = False,
+) -> List[list]:
+    """ Deprecated alias of :func:`temporal_node_similarity`, restored from version 1.3.
+
+    .. deprecated:: 1.4.6
+
+        Deprecated in favor of :func:`~networkx_temporal.utils.temporal_node_similarity`.
+
+    :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object.
+    :param str method: Measure to consider. Default is ``'jaccard'``.
+    :param na_diag: If ``True``, sets diagonal values to ``None``.
+    """
+    warn("Function `temporal_node_matrix` is deprecated in favor of `temporal_node_similarity` "
+         "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
+    return temporal_node_similarity(TG, method=method, na_diag=na_diag)
+
+
 def temporal_split(
     graph: Union[StaticGraph, TemporalGraph, List[int]],
     train_split: float,
@@ -650,6 +695,9 @@ def _temporal_matrix(data: list, method: str, na_diag: bool = False) -> List[lis
             if method == "jaccard":
                 val = (len(intersection) / len(union)
                       ) if len(union) > 0 else 0
+            elif method == "union":
+                val = (len(union) / len(data_i)
+                      ) if len(data_i) > 0 else 0
             elif method == "intersect":
                 val = (len(intersection) / len(data_i)
                       ) if len(data_i) > 0 else 0

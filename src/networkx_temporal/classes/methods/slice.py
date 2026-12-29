@@ -85,6 +85,8 @@ def _slice(
         <../examples/basics.html#slice-temporal-graph>`__
         page for more examples.
 
+    .. versionchanged:: 1.5 Default of ``as_view`` is ``False``, returning copies; pass ``True`` for views.
+
     :param bins: Number of snapshots (*slices*) to return.
         If unset, corresponds to the number of unique attribute values defined by ``attr``.
         Required only if ``attr`` is unset, otherwise optional.

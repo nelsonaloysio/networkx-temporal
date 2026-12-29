@@ -7,7 +7,7 @@ from urllib.parse import unquote
 
 import networkx as nx
 
-from .readwrite import _get_filepath, _get_format, _get_function
+from .readwrite import _get_filename, _get_filepath, _get_format, _get_function
 from ..transform import from_snapshots, from_static
 from ..typing import TemporalGraph
 
@@ -15,6 +15,7 @@ from ..typing import TemporalGraph
 def read_graph(
     file: Union[str, BufferedReader, BytesIO],
     format: Optional[Union[str, Callable]] = None,
+    name: Optional[Union[str, bool]] = None,
     **kwargs,
 ) -> TemporalGraph:
     """ Returns a :class:`~networkx_temporal.classes.TemporalGraph` from file or binary object.
@@ -45,8 +46,15 @@ def read_graph(
     :param object file: Binary file-like object or string containing path to ZIP file.
     :param format: Extension format or callable function to read compressed graphs with. If unset,
         it is inferred from their file extension.
+    :param name: Name of the returned graph. If unset, the file name is used if ``file`` is a path
+        (and none for binary objects). Set to ``False`` to leave the graph unnamed.
     :param kwargs: Additional arguments to pass to NetworkX reader function.
     """
+    if not (name is None or name is False or isinstance(name, str)):
+        raise TypeError("Argument `name` must be a string, `False`, or `None`.")
+
+    name = _get_filename(file) if name is None else (name or None)
+
     def read(file, frmt, **kwargs):
         path = _get_filepath(file)
         frmt = _get_format(path, format)
@@ -110,4 +118,5 @@ def read_graph(
     else:
         TG = from_static(read(file, format, **kwargs))
 
+    TG.name = name
     return TG

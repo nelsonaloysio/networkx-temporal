@@ -18,6 +18,8 @@ def to_cupy(
 ) -> Union[object, List[object]]:
     """ Convert from NetworkX to sparse `CuPy <https://cupy.dev>`__ matrix.
 
+    .. versionchanged:: 1.5 Accepts a static or temporal graph object as input, not a list of graphs.
+
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
     :param supra: If ``True`` and a temporal graph is provided, returns the supra-adjacency

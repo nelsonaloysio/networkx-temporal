@@ -6,15 +6,19 @@ from warnings import warn
 import networkx as nx
 
 from .snapshots import from_snapshots
-from ..typing import Literal, StaticGraph, TemporalGraph, TemporalMultiGraph
+from ..typing import Literal, StaticGraph, TemporalGraph
 from ..utils import _is_int, _is_iterable
 from ..utils.convert import convert
 from ..utils.convert.convert import _FORMAT
 
 
 
-def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
-    """ Returns :class:`~networkx_temporal.classes.TemporaMultilGraph` from unrolled graph.
+def from_unrolled(
+    UTG: StaticGraph,
+    delta: None = None,
+    multigraph: Optional[bool] = None,
+) -> TemporalGraph:
+    """ Returns :class:`~networkx_temporal.classes.TemporalGraph` from unrolled graph.
 
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of
@@ -27,13 +31,14 @@ def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
     attributes; node labels are returned as strings. Snapshots without nodes are returned as empty
     graphs, up to the number of snapshots and ``index`` labels stored as graph attributes by
     :func:`~networkx_temporal.transform.to_unrolled`, if any, also kept in files (e.g., GraphML).
-    The temporal graph returned is always a multigraph.
+    The temporal graph returned is a multigraph if ``UTG`` is one, unless ``multigraph`` is set.
 
     .. note::
 
         Multigraphs without parallel edges are read from GraphML files as graphs, with edge keys
         as attribute ``id``, unless ``force_multigraph=True`` is passed to
-        :func:`~networkx_temporal.readwrite.read_graph`.
+        :func:`~networkx_temporal.readwrite.read_graph`; set ``multigraph=True`` here to restore
+        them as multigraphs.
         GEXF files do not keep graph attributes, so snapshot counts and labels are not restored.
 
     .. rubric:: Example
@@ -74,14 +79,29 @@ def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
 
         As a static graph, unrolled graphs do not preserve graph-level temporal attributes.
 
+    .. versionchanged:: 1.5 Follows ``to_unrolled`` definition (Kim & Anderson, 2012) and ``utg_`` attributes.
+
+    .. deprecated:: 1.5
+
+        Argument ``delta`` has no effect and will be removed; temporal data is still restored.
+
     :param UTG: Unrolled temporal graph.
     :param delta: Deprecated, has no effect: edges are mapped to the time step of their earlier
         node.
+    :param multigraph: If ``True``, returns a multigraph; if ``False``, a graph, raising
+        ``ValueError`` if ``UTG`` has parallel edges. Default: the type of ``UTG``.
     """
     if delta is not None:
         warn("Argument `delta` in `from_unrolled` is deprecated and has no effect; "
              "it will be removed in a future release.",
              DeprecationWarning, stacklevel=2)
+
+    if multigraph is not None and not isinstance(multigraph, bool):
+        raise TypeError("Argument `multigraph` must be a boolean or None.")
+
+    multigraph = UTG.is_multigraph() if multigraph is None else multigraph
+    # Edge keys are kept only if both the unrolled graph and the returned graph are multigraphs.
+    keep_keys = multigraph and UTG.is_multigraph()
 
     temporal_nodes = {}
     temporal_edges = {}
@@ -135,15 +155,20 @@ def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
             linked.add(pair)
 
         # Map edges to original time steps and node labels, keeping edge keys and data.
-        temporal_edges.setdefault(t, []).append((u, v, *edge[2:]))
+        mapped = (u, v, *edge[2:]) if keep_keys else (u, v, edge[-1])
+        temporal_edges.setdefault(t, []).append(mapped)
 
     # Number of snapshots and index labels (JSON) stored by `to_unrolled`, if any.
     index = UTG.graph.get("utg_index")
     index = None if index is None else json.loads(index)
 
     # Snapshots without nodes are kept as empty graphs, up to the last time step.
+    factory = {
+        (False, False): nx.Graph, (False, True): nx.DiGraph,
+        (True, False): nx.MultiGraph, (True, True): nx.MultiDiGraph,
+    }[(multigraph, UTG.is_directed())]
     graphs = [
-        (nx.MultiDiGraph if UTG.is_directed() else nx.MultiGraph)()
+        factory()
         for _ in range(max(
             UTG.graph.get("utg_snapshots", 0),
             max(temporal_nodes, default=-1) + 1,
@@ -154,6 +179,11 @@ def from_unrolled(UTG: StaticGraph, delta: None = None) -> TemporalMultiGraph:
         graphs[t].add_nodes_from(nodes)
     for t, edges in temporal_edges.items():
         graphs[t].add_edges_from(edges)
+        if graphs[t].number_of_edges() != len(edges):
+            raise ValueError(
+                "Unrolled graph has parallel edges, but `multigraph=False` was specified; "
+                "please consider setting `multigraph=True` or `None`."
+            )
 
     TG = from_snapshots(graphs)
 
@@ -228,6 +258,10 @@ def to_unrolled(
     .. [1] Kim, H. & Anderson, R. (2012). Temporal node centrality in complex networks.
         Physical Review E, 85(2). doi: `10.1103/PhysRevE.85.026107
         <https://doi.org/10.1103/PhysRevE.85.026107>`__
+
+    .. versionchanged:: 1.5 Follows the definition of Kim & Anderson (2012); attributes start with ``utg_``.
+
+    .. versionchanged:: 1.5 Argument ``delta`` accepts the key of an edge-level attribute.
 
     :param TemporalGraph TG: Temporal graph object.
     :param str to: Package name to :func:`~networkx_temporal.classes.TemporalGraph.convert`

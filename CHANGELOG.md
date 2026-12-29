@@ -2,6 +2,7 @@
 
 <!--
 ## \[Version\] - YYYY-MM-DD
+### Breaking
 ### Added
 ### Changed
 ### Deprecated
@@ -9,82 +10,85 @@
 ### Removed
 -->
 
-## \[X.Y.Z\] - DD-MM-YYYY
+## \[1.5\] - 29-12-2026
+
+### Major changes
+- Argument `as_view` of `slice` defaults to `False` to iterate snapshot edges in O(E_t),
+  before O(E); pass `as_view=True` for the previous read-only views sharing node attributes
+  with the original graph.
+- Function `from_events` accepts `node_attrs` only as `{t: {node: attrs}}` (was a list with one
+  element per event); other formats raise `TypeError`, as they may change the graph.
+- Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
+- Function `temporal_degree` returns `None` for nodes not in any snapshot (instead of `{}`).
+- Function `to_events` returns a list of events, or a `EventList` (a `list` subclass) with
+  attributes `node_attrs` and `edge_attrs` if either is set (was a 1- or 2-tuple before).
+- Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
+  sampling reworked sl Bernoulli yields simple graphs with expected self-loops `lambda_ii/2` if the
+  graph is undirected and `selfloops=True`; integer-based node IDs are kept if `isolates=False`;
+  snapshot `t` generated with `seed=n` no longer matches sequence-generated graph `seed=n+t`; if
+  degrees `d` are set, scale is ignored and only relative affinities in block matrix `B` matter.
+- Generators employ `numpy.random.default_rng` instead of a global seed; generated outputs differ.
+- High-level `convert` function loads sequences of static graphs into a temporal graph by default.
+- Label-based index must be unique strings if set, made optional per snapshot; integer-based index
+  refer to positional index; `write_graph` saves slices as `{name}_{t}_{label}.{ext}` if labeled.
+- Trying to get from a missing label/index raises `KeyError`; `TG[t] = G` validates `G` as a graph.
+- Methods `keys`, `values`, and `items` return dictionary views (were tuples).
+- Module `convert` functions accept either a static or temporal graph object as input (not lists).
+- Unrolled graph follows paper definition from Kim & Anderson (2012); unrolled graph attributes
+  use `utg_` (e.g., `utg_coupling, utg_delta`) to avoid overwriting existing metadata.
 
 ### Added
-- Argument `name` to `add_snapshot`; label-based index support to `pop`.
 - Argument `method` in `to_unrolled`; defaults to `'time_ordered'` (Kim & Anderson, 2012).
+- Argument `multigraph` in `from_unrolled`; defaults to the type of the unrolled graph.
+- Argument `name` to `add_snapshot`; label-based index support to `pop`.
+- Argument `name` to `read_graph` to set the graph name; `False` disables the file name.
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
-- Backend `datashader` to `drawing` module; recommended for larger networks.
 - Backend `cugraph` to `drawing.layout` submodule; supported/tested only with `force_atlas2`.
+- Backend `datashader` to `drawing` module; recommended for larger networks.
+- Method `all_temporal_neighbors`: single list of neighbors across snapshots, ignoring direction.
 - New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
 - Parallelized Leiden on CPU and GPU with `leiden_communities_temporal` (NumPy/SciPy and CuPy).
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
 
 ### Changed
 - Argument `delta` from `to_unrolled` accepts edge-level attribute keys.
+- Argument `isolates` of `to_events` returns the nodes of each snapshot without node attributes.
 - Automatic device selection based on `NX_GPU_AUTOCONFIG` for adjacency matrix transformations.
-- Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
 - Classes inheriting `TemporalABC` without `TemporalGraph`: `is_temporal_graph` returns `False`.
-- File name not anymore assigned to graph `name` attribute by default when calling `read_graph`.
-- Function `centralization` raises `ZeroDivisionError` if `scalar` is zero.
-- Function `community_matrix_from_vector` takes a single vector (was `*vectors`).
+- Classes `Temporal{Di,Multi,MultiDi}Graph` now inherit `TemporalGraph` (matches NetworkX logic).
 - Function `draw.draw` within `drawing` module moved to `drawing.draw`; top-level import remains.
-- Function `draw_networkx` raises an exception when both `pos` and `layout` are defined.
-- Function `from_unrolled` restores graphs from `to_unrolled` (also from files) as multigraphs.
+- Function `draw_networkx` warns when both `pos` and `layout` are defined; `layout` is ignored.
 - Function `generate_degree_vector` accepts a size of zero (returns `[]`), checks `alpha > 1`.
 - Function `is_frozen{_graph}` no longer raises exception if input is not a static/temporal graph.
-- Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.
-- Function `temporal_degree` returns `None` for nodes not in any snapshot (instead of `{}`).
-- Function `from_events` accepts `node_attrs` only as `{t: {node: attrs}}` (was a list with one
-  element per event); other formats raise `TypeError`, as they may change the graph.
-- Function `to_events` returns a list of events, or a `TemporalEvents` (a `list` subclass) with
-  attributes `node_attrs` and `edge_attrs` if either is set (was a 1- or 2-tuple before).
-- Argument `isolates` of `to_events` returns the nodes of each snapshot without node attributes.
-- Functions `{dynamic_,}stochastic_block_model` with `as_events=True` return `TemporalEvents`.
-- Function `to_unrolled`: `node_copies='fill'` adds copies only up to the last time step of each
-  node (was the same as `'persist'` for nodes with more than one).
-- Functions `degree`, `in_degree`, and `out_degree` return NetworkX degrees for static graphs.
+- Functions `{dynamic_,}stochastic_block_model` with `as_events=True` return `EventList`.
 - Functions `is_{events,frozen,static,temporal,unrolled}...`: definitions moved to `utils` module.
-- Generator `dynamic_stochastic_block_model`: expected degrees `d` hold per community and snapshot;
-  with `d` only relative affinities in `B` matter (not scale); if `isolates=False`, original node
-  IDs are kept; snapshots no longer repeat with same `seed`; and Bernoulli yields simple graphs by
-  default, with undirected self-loops of an expected value `lambda_ii/2` to account for `deg(n)+2`.
-- Generators now employ `numpy.random.default_rng` instead of a global seed number; outputs differ.
-- High-level `convert` function loads sequences of static graphs into a temporal graph by default.
-- Index of labels must be unique strings if set, made optional per snapshot; integer-based indices
-  refer to positional index; `write_graph` saves slices as `{name}_{t}_{label}.{ext}` if labeled.
-- Indexing a missing label raises `KeyError`; `TG[t] = G` validates `G` as a snapshot.
 - Methods `index_{node,edge,snapshot}` accept a position or index label as `interval`.
-- Methods `keys`, `values`, and `items` return dictionary views (were tuples).
-- Module `convert` functions accept either a static or temporal graph object as input (not lists).
 - Refactored `dynamic_stochastic_block_model` Poisson and Bernoulli sampling, linear time O(n+m).
-- Type checks accept subclasses and NumPy numbers; wrong types raise `TypeError`, not `ValueError`.
-- Undirected self-loops sampled with `dynamic_stochastic_block_model` with probability lambda_ii/2.
-- Set `as_view=False` as `slice` default to iterate snapshot edges in O(E_t), before O(E); pass
-  `as_view=True` for the previous read-only views sharing node attributes with the original graph.
 - Speed up slicing with `as_view=False`: snapshots are now built directly from their edge lists.
-- Unrolled graph follow paper definition from Kim & Anderson (2012); unrolled graph attributes
-  use `utg_` (e.g., `utg_coupling, utg_delta`);
 
 ### Deprecated
 - Function `leiden_multislice_gpu` deprecated for `leiden_communities_temporal(..., device='gpu')`.
+- Functions `multislice_modularity` and `spectral_modularity`: added DeprecationWarning and
+  restored as aliases for `modularity_multislice` and `modularity_spectral`, respectively.
 - Parameter `delta` in `from_unrolled` deprecated and without effect; not needed to restore data.
 - Parameter `gamma` from `modularity_spectral` deprecated for `resolution` (submodule convention).
 - Parameter `sparse` from `modularity` deprecated, always builds SciPy matrix if `spectral=True`.
 
 ### Fixed
 - Calling `__dict__` on a temporal graph instance: fixed signatures of inherited graph methods.
+- Function `centralization` silently returning the unnormalized sum if `scalar` is zero; now raises
+  `ZeroDivisionError` (and `ValueError` if negative).
+- Function `community_matrix_from_vector` overwriting rows given multiple vectors, now stacked.
 - Function `degree_centrality` failing for static and single-node graphs.
+- Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
 - Function `dynamic_stochastic_block_model`: degree correction for communities differing in size,
   directed graphs if `d_out` is set, and `directed` and `multigraph` defaults set to `None`.
-- Function `draw_networkx`: fixes `title` and `suptitle` logic for static/unindexed graphs.
-- Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_events` dropping edge attrs in undirected multigraphs for reversed node pairs.
+- Function `from_events` node attributes leaking across snapshots with views (previous default).
 - Function `from_unrolled` returning wrong time steps and dropping empty snapshots; also restores
   graphs unrolled by previous versions, with couplings marked as `coupling`.
 - Function `generate_community_matrix` dropping columns of trailing empty communities.
-- Function `generate_degree_vector`: fixed setting `mu=0` OR defaulting to `(max-min)/2`.
+- Function `generate_degree_vector`: fixed setting `mu=0` or defaulting to `(max-min)/2`.
 - Function `leiden_communities`: raise `ValueError` for temporal graphs if `backend='cugraph'`;
   consider edge weights in static graphs if `backend='leidenalg'`; accepts `weight` parameter.
 - Function `modularity`: `spectral=True` failing for temporal graphs.
@@ -93,6 +97,9 @@
 - Function `to_snap` failing for non-string nodes and node attributes.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Function `to_unrolled` losing self-loops in simple graphs.
+- Function `to_unrolled`: `node_copies='fill'` adds copies only up to the last time step of each
+  node (was the same as `'persist'` for nodes with more than one).
+- Functions `degree`, `in_degree`, and `out_degree` failing for static graphs; now NetworkX degrees.
 - Functions `degree` and `temporal_degree` for single/tuple/weighted nodes, and `bunch` generators.
 - Functions `{map_attr_to_nodes,edges}`: input handling, validation and multigraph keys support.
 - Index out of sync after `insert`, `pop`, or `remove_snapshot`.
@@ -101,6 +108,15 @@
 - Slicing `TG[start:stop]` returning all snapshots, and type hinted as a static graph.
 - Solved conflicting default `directed`, `multigraph` if `create_using` is passed to `from_pandas`
   and factory functions `empty_graph` and `temporal_graph`; returns multigraphs by default.
+- Type checks rejecting `int` subclasses and NumPy numbers in generators and other functions.
+
+
+## \[1.4.6\] - 29-12-2026
+
+### Deprecated/Fixed
+- Functions `temporal_{node,edge}_matrix` restored as aliases of `temporal_{node,edge}_similarity`,
+  removed in 1.4 without deprecation period; method `'union'` restored (from 1.3, dropped on 1.4).
+
 
 ## \[1.4.5\] - 09-11-2026
 

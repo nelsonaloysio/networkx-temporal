@@ -6,12 +6,6 @@ Utility functions for NetworkX static and temporal graphs.
 .. autosummary::
 
     combine_snapshots
-    is_events_graph
-    is_events_multigraph
-    is_frozen_graph
-    is_static_graph
-    is_temporal_graph
-    is_unrolled_graph
     map_to_offsets
     propagate_snapshots
     temporal_edge_similarity
@@ -128,7 +122,9 @@ from .graph import (
     propagate_snapshots,
     to_adjacency_matrix,
     to_supra_adjacency_matrix,
+    temporal_edge_matrix,
     temporal_edge_similarity,
+    temporal_node_matrix,
     temporal_node_similarity,
     temporal_split,
 )
@@ -160,23 +156,22 @@ __all__ = (
     "combine_snapshots",
     "is_events_graph",
     "is_events_multigraph",
+    "is_frozen",
     "is_frozen_graph",
     "is_static_graph",
     "is_temporal_graph",
     "is_unrolled_graph",
     "map_to_offsets",
     "propagate_snapshots",
+    "temporal_edge_matrix",
     "temporal_edge_similarity",
+    "temporal_node_matrix",
     "temporal_node_similarity",
     "temporal_split",
     "to_adjacency_matrix",
     "to_supra_adjacency_matrix",
     "is_events_graph",
     "is_events_multigraph",
-    "is_frozen_graph",
-    "is_static_graph",
-    "is_temporal_graph",
-    "is_unrolled_graph",
     "get_node_attributes",
     "get_unique_node_attributes",
     "map_attr_to_nodes",

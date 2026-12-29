@@ -9,4 +9,6 @@ from .modularity import (
     modularity,
     modularity_multislice,
     modularity_spectral,
+    multislice_modularity,
+    spectral_modularity,
 )

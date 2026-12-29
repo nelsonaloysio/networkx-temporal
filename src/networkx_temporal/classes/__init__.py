@@ -9,7 +9,7 @@ Classes and functions for temporal graph objects.
     TemporalDiGraph
     TemporalMultiGraph
     TemporalMultiDiGraph
-    TemporalEvents
+    EventList
     TemporalABC
 
 .. rubric:: Functions - Summary
@@ -74,14 +74,14 @@ from .functions import (
 from .graph import TemporalGraph
 from .multidigraph import TemporalMultiDiGraph
 from .multigraph import TemporalMultiGraph
-from .events import TemporalEvents
+from .events import EventList
 
 __all__ = (
     "TemporalGraph",
     "TemporalDiGraph",
     "TemporalMultiGraph",
     "TemporalMultiDiGraph",
-    "TemporalEvents",
+    "EventList",
     "TemporalABC",
     "temporal_graph",
     "empty_graph",

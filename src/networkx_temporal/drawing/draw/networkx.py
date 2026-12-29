@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from inspect import signature
 from typing import Callable, List, Optional, Union
+from warnings import warn
 
 import networkx as nx
 
@@ -175,6 +176,8 @@ def draw_networkx(
           <../examples/community.html>`__
           pages for more examples using this function to plot simple temporal graphs.
 
+    .. versionchanged:: 1.5 Warns if both ``pos`` and ``layout`` are defined; ``layout`` is ignored.
+
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.
     :param pos: Dictionary or list of dictionaries with nodes as keys and positions as values,
@@ -183,7 +186,7 @@ def draw_networkx(
         to compute node positions. Accepts
         `NetworkX <https://networkx.org/documentation/stable/reference/drawing.html#module-networkx.drawing.layout>`__
         and `Datashader <https://datashader.org/user_guide/Networks.html>`__
-        layouts. Mutually exclusive with ``pos``. Defaults to ``'random'`` if ``pos`` is unset.
+        layouts. Ignored, with a warning, if ``pos`` is set. Defaults to ``'random'`` otherwise.
     :param nrows: Number of rows in the figure. Optional.
     :param ncols: Number of columns in the figure. Optional.
     :param fig: Matplotlib figure object. Optional.
@@ -288,7 +291,9 @@ def draw_networkx(
         layout = _layout_func(layout or "random")
     else:
         if layout is not None:
-            raise ValueError("Arguments `pos` and `layout` are mutually exclusive.")
+            warn("Arguments `pos` and `layout` are mutually exclusive: `layout` is ignored.",
+                 UserWarning, stacklevel=2)
+            layout = None
         if not (_is_sequence(pos) or isinstance(pos, Mapping)):
             raise TypeError("Argument `pos` must be a dictionary or a list of dictionaries.")
 

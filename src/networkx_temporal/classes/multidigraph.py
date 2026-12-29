@@ -23,6 +23,8 @@ class TemporalMultiDiGraph(TemporalGraph, nx.MultiDiGraph if _NX_CACHED_PROP els
         The :class:`~networkx_temporal.classes.TemporalGraph` class documentation
         for details on its implemented methods.
 
+    .. versionchanged:: 1.5 Inherits ``TemporalGraph``, matching NetworkX class logic.
+
     :param int t: Number of snapshots to initialize. Optional.
 
     :note: Documentation on inherited methods is available only if ``networkx>=2.8.1``.

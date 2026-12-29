@@ -1,5 +1,6 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence, Set
+from warnings import warn
 from numbers import Integral, Real
 from typing import Any
 
@@ -15,6 +16,8 @@ def is_events_graph(obj: Any) -> bool:
 
         The :func:`~networkx_temporal.transform.from_events` function for details on
         supported event formats.
+
+    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
 
     :param obj: Object to check.
     """
@@ -40,6 +43,8 @@ def is_events_multigraph(obj: Any) -> bool:
     nodes. If events are 4-tuples, returns ``True`` if there are multiple events between the same
     pair of nodes or if any event has a duration (i.e., a non-zero float value for the last tuple
     element).
+
+    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
 
     :param obj: Object to check.
     """
@@ -73,6 +78,10 @@ def is_frozen_graph(obj: Any) -> bool:
     A frozen graph is immutable, meaning that nodes and edges cannot be added or removed.
     Calling ``copy`` on a frozen graph returns a (mutable) deep copy of the graph object.
 
+    .. versionchanged:: 1.5
+
+        Returns ``False`` instead of raising an exception if input object is not a graph.
+
     :param obj: Object to check.
     """
     if is_static_graph(obj):
@@ -81,9 +90,15 @@ def is_frozen_graph(obj: Any) -> bool:
         return all([nx.is_frozen(g) for g in obj])
     return False
 
+
 def is_frozen(obj: Any) -> bool:
+    """ Parallelized multislice Leiden algorithm on GPU.\n\n:meta private:
+    """
+    warn("The `is_frozen` function is deprecated in favor of  `is_frozen_graph`"
+         " and will be removed in a future release.",
+         DeprecationWarning, stacklevel=2)
     return is_frozen_graph(obj)
-is_frozen.__doc__ = is_frozen_graph.__doc__ + "\n:meta private:"
+
 
 
 def is_static_graph(obj: Any) -> bool:
@@ -94,6 +109,8 @@ def is_static_graph(obj: Any) -> bool:
     `DiGraph <https://networkx.org/documentation/stable/reference/classes/digraph.html>`__,
     `MultiGraph <https://networkx.org/documentation/stable/reference/classes/multigraph.html>`__,
     `MultiDiGraph <https://networkx.org/documentation/stable/reference/classes/multidigraph.html>`__.
+
+    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
 
     :param obj: Object to check.
     """
@@ -116,6 +133,10 @@ def is_temporal_graph(obj: Any) -> bool:
     :class:`~networkx_temporal.classes.TemporalABC`
     only.
 
+    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
+
+    .. versionchanged:: 1.5 Returns ``False`` for ``TemporalABC`` subclasses not inheriting ``TemporalGraph``.
+
     :param obj: Object to check.
     """
     from ..classes import TemporalGraph
@@ -128,6 +149,8 @@ def is_unrolled_graph(obj: Any) -> bool:
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of
     the same node at different time steps (e.g., ``'a_0'`` and ``'a_1'``).
+
+    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
 
     :param obj: Object to check.
     """

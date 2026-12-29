@@ -14,6 +14,8 @@ def to_cugraph(
 ) -> Union[object, List[object]]:
     """ Convert from NetworkX to `cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__.
 
+    .. versionchanged:: 1.5 Accepts a static or temporal graph object as input, not a list of graphs.
+
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
     :param weight: Edge attribute key used to compute edge weights (default: ``'weight'``). If

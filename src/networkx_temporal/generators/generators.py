@@ -8,22 +8,30 @@ from ..utils import _is_int, _is_float, _is_number, _is_ordered_iterable, _is_se
 _SEED_TYPES = (np.random.SeedSequence, np.random.BitGenerator, np.random.Generator)
 
 
-def community_matrix_from_vector(community_vector: np.ndarray) -> np.ndarray:
-    """ Converts a community vector into a matrix.
+def community_matrix_from_vector(*community_vectors: np.ndarray) -> np.ndarray:
+    """ Converts community vector(s) into a matrix.
 
-    :param community_vector: Community assignment vector with shape ``(n_nodes,)``.
+    Multiple vectors, e.g., one per snapshot, are stacked in the order given: the matrix has one
+    row per node in all vectors and one column per community label in any of them.
+
+    :param community_vectors: Community assignment vector(s) with shape ``(n_nodes,)``.
     """
-    if not (
-        (isinstance(community_vector, np.ndarray) or _is_sequence(community_vector))
-        and all(map(_is_int, community_vector))
-    ):
-        raise TypeError("Community vector must be a list or array of integers.")
-    if not len(community_vector) or any(c < 0 for c in community_vector):
-        raise ValueError("Community vector must be non-empty, with non-negative labels.")
+    if not community_vectors:
+        raise TypeError("At least one community vector is required.")
 
-    C = np.zeros((len(community_vector), max(community_vector) + 1))
+    for community_vector in community_vectors:
+        if not (
+            (isinstance(community_vector, np.ndarray) or _is_sequence(community_vector))
+            and all(map(_is_int, community_vector))
+        ):
+            raise TypeError("Community vector must be a list or array of integers.")
+        if not len(community_vector) or any(c < 0 for c in community_vector):
+            raise ValueError("Community vector must be non-empty, with non-negative labels.")
 
-    for i, c in enumerate(community_vector):
+    labels = [c for community_vector in community_vectors for c in community_vector]
+    C = np.zeros((len(labels), max(labels) + 1))
+
+    for i, c in enumerate(labels):
         C[i, c] = 1
 
     return C
@@ -149,6 +157,8 @@ def generate_community_vector(
         >>> print(z)
 
         array([0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1])
+
+    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
 
     :param nodes: An ``int`` with the number of nodes per community
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -337,6 +347,10 @@ def generate_degree_vector(
        :align: center
 
     |
+
+    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+
+    .. versionchanged:: 1.5 Accepts a size of zero (returns ``[]``) and checks ``alpha > 1``.
 
     :param nodes: An ``int`` with the number of nodes in the network
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -579,6 +593,8 @@ def transition_node_memberships(
         >>> print(new_memberships)
 
         [0 2 1 0 1 0]
+
+    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
 
     :param communities: Community assignments of nodes, either as a vector (hard clusters)
         or a matrix (soft clusters).

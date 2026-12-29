@@ -7,7 +7,7 @@ import scipy.sparse as sp
 
 from .bernoulli import sample_bernoulli_edges, _clipped_fraction
 from .poisson import sample_poisson_edges
-from ...classes import empty_graph, TemporalEvents
+from ...classes import empty_graph, EventList
 from ..generators import transition_node_memberships
 from ...typing import Literal, TemporalGraph, StaticGraph
 from ...utils import _is_int
@@ -36,7 +36,7 @@ def dynamic_stochastic_block_model(
     as_events: bool = False,
     sparse: Optional[bool] = None,
     seed: Optional[int] = None,
-) -> Union[TemporalGraph, TemporalEvents]:
+) -> Union[TemporalGraph, EventList]:
     """ Generates a dynamic stochastic block model graph.
     Returns a :class:`~networkx_temporal.classes.TemporalGraph` object, or edge events and
     their node attributes if ``as_events=True``.
@@ -159,6 +159,12 @@ def dynamic_stochastic_block_model(
         Detectability Thresholds and Optimal Algorithms for Community Structure in Dynamic
         Networks. doi: `10.1103/PhysRevX.6.031005 <https://doi.org/10.1103/PhysRevX.6.031005>`__
 
+    .. versionchanged:: 1.5
+
+        - Bernoulli sampling yields simple graphs, with self-loops :math:`lambda_ii/2` if undirected.
+        - Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``, including snapshots
+          ``t > 0`` of a sequence versus ``seed=n+t``.
+
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative
         affinities matter, not its scale.
@@ -190,7 +196,7 @@ def dynamic_stochastic_block_model(
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields
         simple graphs, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
     :param as_events: If ``True``, returns a
-        :class:`~networkx_temporal.classes.TemporalEvents` instead of a temporal graph,
+        :class:`~networkx_temporal.classes.EventList` instead of a temporal graph,
         Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
         If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.
@@ -347,7 +353,7 @@ def dynamic_stochastic_block_model(
             for t, (nodes, comm) in enumerate(zip(node_ids, memberships))
         }
         node_attrs["_name"] = list(range(z_values.size))
-        return TemporalEvents(map(tuple, events.tolist()), node_attrs)
+        return EventList(map(tuple, events.tolist()), node_attrs)
 
     return TG
 

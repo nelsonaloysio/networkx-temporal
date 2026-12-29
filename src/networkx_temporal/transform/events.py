@@ -16,13 +16,13 @@ from ..utils import (
 )
 
 if TYPE_CHECKING:
-    from ..classes import TemporalEvents
+    from ..classes import EventList
 
 _DELTA = {"int": int, "float": float}
 
 
 def from_events(
-    events: Union[list, np.ndarray, "TemporalEvents"],
+    events: Union[list, np.ndarray, "EventList"],
     directed: Optional[bool] = None,
     multigraph: Optional[bool] = None,
     as_view: bool = False,
@@ -45,8 +45,10 @@ def from_events(
         <../examples/convert.html#graph-representations>`__
         page for details and examples.
 
+    .. versionchanged:: 1.5 ``node_attrs`` must be ``{t: {node: attrs}}``; other formats raise ``TypeError``.
+
     :param events: List of 3-tuple or 4-tuple edge-level events, or an array with one row each.
-        If a :class:`~networkx_temporal.classes.TemporalEvents`, as returned by
+        If a :class:`~networkx_temporal.classes.EventList`, as returned by
         :func:`~networkx_temporal.transform.to_events` with attributes, its node and edge
         attributes are used unless ``node_attrs`` or ``edge_attrs`` are passed.
     :param bool directed: If ``True``, returns as
@@ -75,11 +77,11 @@ def from_events(
         every snapshot it spans (``delta``), sharing mutable values between them; those of
         deletion events are not used.
     """
-    from ..classes import TemporalEvents, from_multigraph, temporal_graph
+    from ..classes import EventList, from_multigraph, temporal_graph
 
     multigraph = True if multigraph is None else multigraph
 
-    if isinstance(events, TemporalEvents):
+    if isinstance(events, EventList):
         node_attrs = events.node_attrs if node_attrs is None else node_attrs
         edge_attrs = events.edge_attrs if edge_attrs is None else edge_attrs
 
@@ -209,8 +211,8 @@ def to_events(
     node_attrs: Optional[Union[str, list, bool]] = None,
     edge_attrs: Optional[Union[str, list, bool]] = None,
     isolates: bool = False,
-) -> Union[list, "TemporalEvents"]:
-    """ Returns a :class:`~networkx_temporal.classes.TemporalEvents` list.
+) -> Union[list, "EventList"]:
+    """ Returns a :class:`~networkx_temporal.classes.EventList` list.
     Stores events as 3-tuples or 4-tuples of elements, ``node_attrs``, and ``edge_attrs`` if
     either is set. Returned object can be iterated over or made into a ``list``.
 
@@ -254,6 +256,10 @@ def to_events(
     Node attributes are saved as ``[t, columns]`` pairs rather than as a dictionary, as JSON keys
     are always strings. Nodes and attribute values must be valid JSON types in this example.
 
+    .. versionchanged:: 1.5 Returns an ``EventList`` if ``node_attrs`` or ``edge_attrs`` is set (was a tuple).
+
+    .. versionchanged:: 1.5 Argument ``isolates`` returns the nodes of each snapshot without node attributes.
+
     :param TemporalGraph TG: Temporal graph object.
     :param delta: Defines which additional parameter :math:`\\delta` should be returned.
 
@@ -290,7 +296,7 @@ def to_events(
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.
     """
-    from ..classes import TemporalEvents
+    from ..classes import EventList
 
     delta = _DELTA.get(delta, delta)
     events, edge_data = [], []
@@ -366,7 +372,7 @@ def to_events(
     if node_attr_view is None and edge_attrs is None:
         return events
 
-    return TemporalEvents(
+    return EventList(
         events, node_attr_view, _columns(edge_data, edge_attrs) if edge_attrs is not None else None)
 
 

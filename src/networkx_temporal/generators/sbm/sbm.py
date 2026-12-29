@@ -62,6 +62,9 @@ def stochastic_block_model(
     Both distributions are sampled as edge lists in approximately :math:`O(n + m)` for :math:`n`
     nodes and :math:`m` edges.
 
+    Note that if degrees ``d`` are set, they determine the expected node degrees, so only the ratios between
+    entries of ``B`` matter: multiplying ``B`` by a constant yields the same graphs for a ``seed``.
+
     .. rubric:: Example
 
     To generate an SBM with :math:`k=3` communities of :math:`n=15` nodes each, :math:`p=0.25`
@@ -107,7 +110,7 @@ def stochastic_block_model(
         >>> # TG == tx.from_events(ETG)
         >>> print(ETG)
 
-        TemporalEvents(117 events, node_attrs=True, edge_attrs=False)
+        EventList(117 events, node_attrs=True, edge_attrs=False)
 
     .. image:: ../../assets/figure/generators/stochastic_block_model.png
        :align: center
@@ -121,6 +124,10 @@ def stochastic_block_model(
     .. [2] Brian Karrer and Mark E. J. Newman (2011).
        Stochastic Blockmodels and Community Structure in Networks.
        doi: `10.1103/PhysRevE.83.016107 <https://doi.org/10.1103/PhysRevE.83.016107>`__
+
+    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+
+    .. versionchanged:: 1.5 Returns an ``EventList`` if ``as_events=True``.
 
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative
@@ -146,7 +153,7 @@ def stochastic_block_model(
         ``'bernoulli'``. Poisson yields edge counts (a multigraph); Bernoulli yields a
         simple graph, and requires ``B`` entries in ``[0, 1]`` if no degrees are set.
     :param as_events: If ``True``, returns a
-        :class:`~networkx_temporal.classes.TemporalEvents` instead of a temporal graph,
+        :class:`~networkx_temporal.classes.EventList` instead of a temporal graph,
         Edges match the graph returned, including parallel edges merged if ``multigraph=False``.
         If ``True``, ``isolates`` has no effect. Default is ``False``.
     :param seed: Integer seed for reproducibility. Optional.

@@ -2,7 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Optional
 
 
-class TemporalEvents(list):
+class EventList(list):
     """ List of edge-level events with optional attributes.
 
     Behaves as a list of events: iterating, ``len()``, indexing and comparing refer to the events
@@ -31,6 +31,6 @@ class TemporalEvents(list):
         self.edge_attrs = edge_attrs
 
     def __repr__(self) -> str:
-        return (f"TemporalEvents({len(self)} events, "
+        return (f"EventList({len(self)} events, "
                 f"node_attrs={self.node_attrs is not None}, "
                 f"edge_attrs={self.edge_attrs is not None})")

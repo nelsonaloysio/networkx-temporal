@@ -9,6 +9,8 @@ from warnings import warn
 import networkx as nx
 
 from .functions import (
+    all_neighbors as _all_neighbors,
+    neighbors as _neighbors,
     subgraph,
     edge_subgraph,
     isolates,
@@ -154,6 +156,8 @@ class TemporalABC(metaclass=ABCMeta):
     def __getitem__(self, t: Any) -> StaticGraph: ...
     def __getitem__(self, t):
         """ Returns snapshot from a given interval.
+
+        .. versionchanged:: 1.5 Raises ``KeyError`` for a missing entry in label index.
         """
         # Positional slice of snapshots, keeping their index labels if set.
         if isinstance(t, slice):
@@ -196,6 +200,8 @@ class TemporalABC(metaclass=ABCMeta):
 
     def __setitem__(self, t: Any, G: StaticGraph) -> None:
         """ Sets snapshot for a given interval.
+
+        .. versionchanged:: 1.5 Validates ``G`` as a graph; raises ``TypeError`` otherwise.
         """
         if not _is_int(t) and not isinstance(t, str):
             raise TypeError(f"Argument `t` must be an integer or string, received: {type(t)}.")
@@ -287,6 +293,8 @@ class TemporalABC(metaclass=ABCMeta):
             unlabeled.
         :setter: Sets index of temporal graph snapshots. Labels must be unique strings, as
             integers index positions; unlabeled snapshots are ``None`` or their position.
+
+        .. versionchanged:: 1.5 Labels must be unique strings, optional per snapshot; integers are positions.
         """
         labels = self.__dict__.get("_index")
         if labels is None:
@@ -402,21 +410,6 @@ class TemporalABC(metaclass=ABCMeta):
 
     # -- Nodes and edges --
 
-    def get_edge_data(self, *edge) -> Optional[List[str]]:
-        """ Returns a dictionary mapping each edge to their temporal attributes,
-        with snapshot indices as keys and dictionaries as values.
-
-        :param edge: Edge to get data for.
-        """
-        return [G.get_edge_data(*edge) for G in self if G.has_edge(*edge)]
-
-    def get_node_data(self, node: Any) -> list:
-        """ Returns a list of all attributes for a given node across all snapshots.
-
-        :param node: Node to get data for.
-        """
-        return [G._node[node] if G.has_node(node) else None for G in self]
-
     def edge(self, *edge) -> dict:
         """ Returns a dictionary mapping each edge to their temporal attributes,
         with snapshot indices as keys and dictionaries as values.
@@ -457,10 +450,13 @@ class TemporalABC(metaclass=ABCMeta):
             return [G.nodes(*args, **kwargs) for G in self]
         return self.temporal_nodes(copies=copies, *args, **kwargs)
 
+
     def index_edge(
         self, edge: tuple, interval: Optional[Union[int, str, range, tuple]] = None
     ) -> list:
         """ Returns index of all snapshots in which an edge is present.
+
+        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
 
         :param edge: Edge to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -473,6 +469,8 @@ class TemporalABC(metaclass=ABCMeta):
         self, node: Any, interval: Optional[Union[int, str, range, tuple]] = None
     ) -> list:
         """ Returns index of all snapshots in which a node is present.
+
+        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
 
         :param node: Node to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -498,10 +496,43 @@ class TemporalABC(metaclass=ABCMeta):
         """
         return self.slice(bins=1)
 
+    def get_edge_data(self, *edge) -> Optional[List[str]]:
+        """ Returns a dictionary mapping each edge to their temporal attributes,
+        with snapshot indices as keys and dictionaries as values.
+
+        :param edge: Edge to get data for.
+        """
+        return [G.get_edge_data(*edge) for G in self if G.has_edge(*edge)]
+
+    def get_node_data(self, node: Any) -> list:
+        """ Returns a list of all attributes for a given node across all snapshots.
+
+        :param node: Node to get data for.
+        """
+        return [G._node[node] if G.has_node(node) else None for G in self]
+
+    def all_temporal_neighbors(self, node: Any) -> list:
+        """ Returns single list of neighbors for a given node across all snapshots.
+        Does not consider edge direction, as :func:`~networkx_temporal.classes.all_neighbors`.
+
+        :param node: Node to get neighbors for.
+        """
+        return list(_all_neighbors(self, node))
+
+    def temporal_neighbors(self, node: Any) -> list:
+        """ Returns single list of neighbors for a given node across all snapshots.
+        Considers edge direction, as :func:`~networkx_temporal.classes.neighbors`.
+
+        :param node: Node to get neighbors for.
+        """
+        return list(_neighbors(self, node))
+
     def index_snapshot(
         self, snapshot: StaticGraph, interval: Optional[Union[int, str, range, tuple]] = None
     ) -> list:
         """ Returns index of all occurrences of a given snapshot.
+
+        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
 
         :param snapshot: Snapshot (NetworkX graph) to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -609,6 +640,8 @@ class TemporalABC(metaclass=ABCMeta):
     def items(self) -> ItemsView:
         """ Returns a view of snapshot name and graph pairs.
 
+        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
+
         :note: Returns pairs of :func:`~networkx_temporal.classes.TemporalGraph.index` and
             :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
         """
@@ -616,6 +649,8 @@ class TemporalABC(metaclass=ABCMeta):
 
     def keys(self) -> KeysView:
         """ Returns a view of snapshot index.
+
+        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
 
         :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.index`.
         """
@@ -636,6 +671,8 @@ class TemporalABC(metaclass=ABCMeta):
 
     def values(self) -> ValuesView:
         """ Returns a view of snapshot graphs.
+
+        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
 
         :note: Alias to :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
         """

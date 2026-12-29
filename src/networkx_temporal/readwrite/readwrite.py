@@ -27,7 +27,7 @@ def _get_filename(path: Optional[str]) -> Union[str, None]:
     """ Returns file name from path, if it is a string.
     """
     name = None
-    if path is not None:
+    if isinstance(path, str):
         name = osp.splitext(osp.basename(path[:-4] if path.endswith(".zip") else path))[0]
     return name
 
