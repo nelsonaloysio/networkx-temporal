@@ -106,8 +106,8 @@ def leiden_communities_temporal(
 
     def make_level(adj, D):
         """ Per-level buffers shared by every sweep of a level: the row expansions
-        of ``D`` and ``adj``, the row blocks of ``adj``, the scaled degree matrix
-        and its self term. Allocated once per level.
+        of ``D`` and ``adj``, the scaled degree matrix and its self term. Allocated
+        once per level.
         """
         n = adj.shape[0]
         d_rows = xp.repeat(xp.arange(D.shape[0], dtype=xp.int64),
@@ -119,7 +119,6 @@ def leiden_communities_temporal(
             idx=xp.arange(n, dtype=xp.int64),
             adj_rows=xp.repeat(xp.arange(n, dtype=xp.int64),
                                xp.diff(adj.indptr).astype(xp.int64)),
-            blocks=_row_blocks(adj, _BUDGET),  # Row-aligned nonzero offsets (host).
             keys_D=_csr_keys(D, n_slices, d_rows),
             # One entry per row holds at level 0, where every supra-node lives in a
             # single slice; hoisted so the fast-path in _row_dot does not cost a
@@ -127,6 +126,16 @@ def leiden_communities_temporal(
             simple=D.nnz == D.shape[0] and bool((xp.diff(D.indptr) == 1).all()),
             self_null=self_dot_scaled(Dc, D, d_rows),  # sum_t Dc[i,t] * D[i,t].
         )
+
+    def connections(adj, labels, n):
+        """ Node-to-label connection triples ``(row, col, data)`` of ``adj @ P``, where
+        ``P`` is the one-hot matrix of ``labels``. Callers must not rely on column
+        order within a row, which SciPy's product leaves unsorted.
+        """
+        P = xsp.csr_matrix((xp.ones(n, dtype=adj.dtype), labels,
+                            xp.arange(n + 1, dtype=xp.int64)), shape=(n, n))
+        S = (adj @ P).tocoo()
+        return S.row, S.col, S.data
 
     def volumes(lv, labels, k):
         """ Per-label per-slice volume as a sparse ``(k, n_slices)`` matrix.
@@ -187,7 +196,7 @@ def leiden_communities_temporal(
         v_rows = xp.repeat(lv.idx, xp.diff(volume.indptr).astype(xp.int64))
         keys_vol = _csr_keys(volume, n_slices, v_rows)
 
-        node, cand, conn = _relabel_reduce(lv.adj, comm, lv.n, lv.adj_rows, lv.blocks)
+        node, cand, conn = connections(lv.adj, comm, lv.n)
         own = cand == comm[node]
         q = xp.sum(conn * own, dtype=xp.float64) - xp.sum(
             self_dot_scaled(scale_cols(volume, coef), volume, v_rows))
@@ -258,7 +267,7 @@ def leiden_communities_temporal(
             comm[movers] = target[movers]
 
         if log.getLogger().isEnabledFor(log.DEBUG):
-            log.info("Local moving: %d sweep(s), quality %.6f", sweeps, float(best_q))
+            log.debug("Local moving: %d sweep(s), quality %.6f", sweeps, float(best_q))
         if not bool(last_is_best):
             return best_comm, None, sweeps
         return comm, state, sweeps
@@ -280,10 +289,8 @@ def leiden_communities_temporal(
         conn_comm[rn[rown]] = rconn[rown]  # One own pair per node; no atomics.
 
         # Check if each node is well-connected to the rest of its community.
-        node_ok = (conn_comm - (
-            _row_dot(lv.Dc, vol_comm, keys_comm, lv.idx, comm, n_slices, lv.simple)
-            - lv.self_null
-        )) >= -epsilon
+        null_node = _row_dot(lv.Dc, vol_comm, keys_comm, lv.idx, comm, n_slices, lv.simple)
+        node_ok = (conn_comm - (null_node - lv.self_null)) >= -epsilon
 
         # Intra-community adjacency: refinement only ever merges within a
         # community, so cross-community entries (edges and couplings) are dropped
@@ -295,9 +302,6 @@ def leiden_communities_temporal(
         adj_in = xsp.csr_matrix(
             (lv.adj.data[keep], lv.adj.indices[keep], csum[lv.adj.indptr]),
             shape=lv.adj.shape)
-        # Row expansion and row blocks of adj_in, shared by every refinement sweep.
-        # The mask preserves CSR order, so the kept entries of adj_rows are its rows.
-        rows_in, blocks_in = lv.adj_rows[keep], _row_blocks(adj_in, _BUDGET)
 
         # Parts only ever absorb singletons from their own community, and a part
         # label is always the id of one of its members, so the label -> community
@@ -311,7 +315,7 @@ def leiden_communities_temporal(
             vol_sub_c = scale_cols(vol_sub, coef)
             size = xp.bincount(part, minlength=n)
 
-            node, cand, conn = _relabel_reduce(adj_in, part, n, rows_in, blocks_in)
+            node, cand, conn = connections(adj_in, part, n)
 
             # Check if each part is well-connected to the rest of its community:
             # with adj_in, total - internal is the cut E(q, c \ q). Uses float64
@@ -321,9 +325,10 @@ def leiden_communities_temporal(
             xpx.scatter_add(internal, cand[own_sub], conn[own_sub])
             total = xp.zeros(n, dtype=xp.float64)
             xpx.scatter_add(total, part[node], conn)
+            null_sub = xp.zeros(n, dtype=xp.float64)
+            xpx.scatter_add(null_sub, part, null_node)
             sub_ok = ((total - internal) - (
-                _row_dot(vol_sub_c, vol_comm, keys_comm, lv.idx, comm, n_slices, False)
-                - self_dot_scaled(vol_sub_c, vol_sub, sub_rows)
+                null_sub - self_dot_scaled(vol_sub_c, vol_sub, sub_rows)
             )) >= -epsilon
 
             # Only singleton, well-connected nodes merge along an edge into a
@@ -333,6 +338,7 @@ def leiden_communities_temporal(
                 & (cand != part[node]) & sub_ok[cand] & (conn > 0)
             if not bool(eligible.any()):
                 break
+
             node, cand, conn = node[eligible], cand[eligible], conn[eligible]
             gain = conn - _row_dot(lv.Dc, vol_sub, keys_sub, node, cand, n_slices, lv.simple)
             positive = gain >= -epsilon
@@ -448,7 +454,7 @@ def leiden_communities_temporal(
     if is_static_graph(graph) or is_temporal_graph(graph):
         if graph.is_directed():
             raise NotImplementedError("Directed graphs are not currently supported.")
-        log.info("Building supra-adjacency matrix...")
+        log.debug("Building supra-adjacency matrix...")
         adj, offsets = to_supra_adjacency_matrix(
             graph,
             weight=weight,
@@ -456,7 +462,7 @@ def leiden_communities_temporal(
             return_offsets=True,
             device=device,
         )
-        log.info("Supra-adjacency matrix built: %d nodes, %d edges.", adj.shape[0], adj.nnz)
+        log.debug("Supra-adjacency matrix built: %d nodes, %d edges.", adj.shape[0], adj.nnz)
 
     # ...or assume graph is already a sparse CuPy (GPU) or SciPy (CPU) CSR matrix.
     n_nodes = adj.shape[0]
@@ -552,7 +558,7 @@ def leiden_communities_temporal(
             else:
                 comm = relabel(comm, n)
                 part, r_sweeps = comm.copy(), 0
-            log.info("Leiden iteration %d, level %d/%d: %d moving sweep(s), %d split(s), "
+            log.debug("Leiden iteration %d, level %d/%d: %d moving sweep(s), %d split(s), "
                       "%d refinement sweep(s).", it, levels, max_levels, sweeps, n_split, r_sweeps)
 
             n_parts = int(part.max()) + 1
@@ -571,7 +577,7 @@ def leiden_communities_temporal(
             D = volumes(lv, part, n_parts)
             compose = part[compose]
             comm = relabel(seed_part, n)
-            log.info("Leiden iteration %d, level %d/%d coarsening done: %d super-nodes.",
+            log.debug("Leiden iteration %d, level %d/%d coarsening done: %d super-nodes.",
                       it, levels, max_levels, n_parts)
 
         # Objective of this iteration's partition, on the last level's (small) graph,
@@ -590,6 +596,8 @@ def leiden_communities_temporal(
             labels, best_q = comm[compose], q
         if not improved:
             break
+
+    log.info("Leiden finished after %d iterations: Q = %.5f.", it, q)
 
     labels = to_host(relabel(labels, n_nodes)).astype(int).tolist()
     if is_static_graph(graph):
@@ -641,72 +649,6 @@ def _split_components(adj, labels, rows=None):
         if bool((new == root).all()):
             return root
         root = new
-
-
-def _row_blocks(adj, budget):
-    """ Nonzero offsets that cut a CSR matrix into blocks of whole rows of about
-    ``budget`` nonzeros each. A row longer than ``budget`` forms its own block.
-
-    Depends only on the sparsity pattern, so it is computed once per matrix (one
-    host transfer of ``nnz / budget`` offsets).
-    """
-    nnz = int(adj.nnz)
-    if nnz <= budget:
-        return [0, nnz]
-    xp, _ = _module_of(adj.data)
-    cuts = xp.arange(budget, nnz, budget, dtype=xp.int64)
-    starts = adj.indptr[xp.searchsorted(adj.indptr, cuts, side="right") - 1]
-    return sorted({0, nnz, *(int(s) for s in starts.tolist())})
-
-
-def _relabel_reduce(adj, labels, n_labels, rows, blocks):
-    """ Node-to-label connection triples ``(row, col, data)`` of ``adj @ P``, where
-    ``P`` is the one-hot matrix of ``labels``, without forming ``P`` or an SpGEMM.
-
-    Each nonzero ``(i, j, w)`` of ``adj`` contributes ``w`` to ``(i, labels[j])``, so
-    the product is a relabeling of the column indices followed by a reduce-by-key on
-    ``i * n_labels + labels[j]``. Blocks of whole rows (``blocks``, from ``_row_blocks``)
-    keep every key within one block, so sort buffers scale with the block, not with
-    ``nnz(adj)``. Sums are scattered into buffers of ``nnz(adj)`` entries (an upper
-    bound on the output) at an offset kept on device: blocks add no host syncs, and one
-    sync reads the output size. ``rows`` is the row expansion of ``adj``.
-
-    Single call site so a future distributed backend is a substitution rather than a rewrite
-    of the move and refinement phases. Output is (sorted by row, then label, no duplicates),
-    with the index and value dtypes of the former cuSPARSE product (int32 when shape allows).
-
-    NOTE: Duplicates are summed with ``scatter_add``, so on GPU the order of
-    floating-point additions within a (row, label) pair may vary across runs.
-    """
-    xp, xpx = _module_of(adj.data)
-    nnz = int(adj.nnz)
-    idx = np.int32 if max(adj.shape[0], n_labels) <= np.iinfo(np.int32).max else np.int64
-    row = xp.empty(nnz, dtype=idx)
-    col = xp.empty(nnz, dtype=idx)
-    val = xp.zeros(nnz, dtype=adj.data.dtype)
-    if nnz == 0:
-        return row, col, val
-
-    k = xp.int64(n_labels)
-    base = xp.zeros(1, dtype=xp.int64)  # Output offset of the current block, on device.
-
-    for lo, hi in zip(blocks[:-1], blocks[1:]):
-        key = rows[lo:hi] * k
-        key += labels[adj.indices[lo:hi]]
-        order = xp.argsort(key)
-        key = key[order]
-
-        # Output slot of each entry: block offset plus the number of key changes before it.
-        dest = xp.concatenate((base, base + xp.cumsum(key[1:] != key[:-1], dtype=xp.int64)))
-        xpx.scatter_add(val, dest, adj.data[lo:hi][order])
-        r, c = xp.divmod(key, k)
-
-        row[dest] = r  # Duplicates in ``dest`` write identical values.
-        col[dest] = c
-        base = dest[-1:] + 1
-
-    total = int(base[0])
-    return row[:total], col[:total], val[:total]
 
 
 def _csr_keys(M, n_cols, rows=None):
