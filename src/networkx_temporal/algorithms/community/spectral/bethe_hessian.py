@@ -1,6 +1,6 @@
 import logging as log
 import scipy.sparse as sp
-from typing import List, Optional, Union
+from typing import List, Optional
 from warnings import warn
 
 from ...gpu import _NX_GPU_AUTOCONFIG

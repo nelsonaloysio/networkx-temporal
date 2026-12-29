@@ -72,7 +72,8 @@ def spectral_clustering(
         raise ValueError(f"Unsupported device: '{device}', expects 'cpu' or 'gpu'.")
 
     if (is_static_graph(graph) or is_temporal_graph(graph)) and graph.is_directed():
-        raise NotImplementedError("Spectral clustering is not implemented for directed graphs.")
+        raise NotImplementedError("Spectral clustering is not implemented for directed graphs; "
+                                  "try calling `to_undirected` to symmetrize adjacencies first.")
 
     if operator == "laplacian":
         fnc = spectral_clustering_laplacian
