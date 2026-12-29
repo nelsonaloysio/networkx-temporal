@@ -164,12 +164,14 @@ def _leiden_communities_leidenalg(graph: Union[TemporalGraph, StaticGraph], **kw
     }
     # Inspect the function signature to filter out unsupported keyword arguments.
     fnc_sig = signature(fnc)
-    fnc_kwargs = {k: v for k, v in {**defaults, **kwargs}.items() if k in fnc_sig.parameters and v}
+    fnc_kwargs = {k: v for k, v in {**defaults, **kwargs}.items() if k in fnc_sig.parameters
+                  and v is not None}
 
     # Inspect the optimizer signature to filter out unsupported keyword arguments.
     # NOTE: Some optimizer functions take the same argument names as the main function.
     opt_sig = signature(opt)
-    opt_kwargs = {k: v for k, v in {**defaults, **kwargs}.items() if k in opt_sig.parameters and v}
+    opt_kwargs = {k: v for k, v in {**defaults, **kwargs}.items() if k in opt_sig.parameters
+                  and v is not None}
 
     # Validate that all arguments are valid for the selected algorithm and optimizer.
     valid_kwargs = set(fnc_sig.parameters) | set(opt_sig.parameters)

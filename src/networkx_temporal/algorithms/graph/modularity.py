@@ -334,3 +334,33 @@ def modularity_spectral(
     null = (C.T @ d_out) @ (C.T @ d_in)
 
     return float((intra - resolution * null / total) / total)
+
+
+def multislice_modularity(*args, **kwargs):
+    """ Deprecated alias of :func:`modularity_multislice`.
+
+    .. deprecated:: 1.5
+
+        Deprecated in favor of :func:`~networkx_temporal.algorithms.modularity_multislice`.
+
+    :meta private:
+    """
+    warn("Function `multislice_modularity` is deprecated in favor of `modularity_multislice` "
+         "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
+    return modularity_multislice(*args, **kwargs)
+
+
+def spectral_modularity(*args, **kwargs):
+    """ Deprecated alias of :func:`modularity_spectral`, restored from version 1.3.
+
+    .. deprecated:: 1.5
+
+        Deprecated in favor of :func:`~networkx_temporal.algorithms.modularity_spectral`.
+
+    :meta private:
+    """
+    warn("Function `spectral_modularity` is deprecated in favor of `modularity_spectral` "
+         "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
+    if not args and "adj" not in kwargs:
+        kwargs["adj"] = kwargs.pop("A", None)  # Accept previous argument.
+    return modularity_spectral(*args, **kwargs)
