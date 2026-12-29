@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from numbers import Integral, Real
-from typing import List
+from typing import List, Optional
 
 import matplotlib as mpl
 from matplotlib.colors import is_color_like, to_hex
