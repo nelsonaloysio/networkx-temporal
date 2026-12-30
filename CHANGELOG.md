@@ -45,6 +45,7 @@
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
 - Backend `cugraph` to `drawing.layout` submodule; supported/tested only with `force_atlas2`.
 - Backend `datashader` to `drawing` module; recommended for larger networks.
+- Functions `from_edgelist` and `from_adjacency_matrix` supporting dense/sparse NumPy/SciPy arrays.
 - Method `all_temporal_neighbors`: single list of neighbors across snapshots, ignoring direction.
 - New `school_graph` temporal dataset from Mastrandrea et al. (2011) to `generators` module.
 - Parallelized Leiden on CPU and GPU with `leiden_communities_temporal` (NumPy/SciPy and CuPy).

@@ -66,6 +66,10 @@ def from_numpy(
     :param directed: If ``True``, creates a directed graph. Default is ``False``.
     :param multigraph: If ``True``, creates a multigraph. Default is ``True``.
     :param edge_attribute: Edge attribute key used to store edge weights. Default is ``'weight'``.
+
+    :note: If ``directed=False``, adjacencies are expected to be symmetric. Entries below the
+        diagonal are ignored if ``multigraph=True`` (default); set ``multigraph=False``
+        to override corresponding entries above the diagonal when both are non-zero.
     """
     multigraph = True if multigraph is None else multigraph
     create_using = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")

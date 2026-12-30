@@ -7,6 +7,23 @@ from .types import is_static_graph, is_temporal_graph
 from ..typing import StaticGraph, TemporalGraph, Literal
 
 
+def from_edgelist(
+    edgelist: list,
+    directed: Optional[bool] = False,
+) -> Union[object, List[object]]:
+    """ Returns temporal graph from list of edges.
+    Calls :func:`~networkx_temporal.transform.from_events`.
+
+    :param edgelist: A sequence of edges in format ``(u, v, t)``, with ``t`` being optional.
+        Edges without ``t`` are assigned to time ``0``.
+    :param directed: If ``True``, creates a directed graph. Default: ``False``.
+    """
+    from ..transform import from_events
+
+    events = [(*edge, 0) if len(edge) == 2 else edge for edge in edgelist]
+    return from_events(events, directed=directed)
+
+
 def get_edge_attributes(
     graph: Union[TemporalGraph, StaticGraph],
     attr: str,

@@ -6,6 +6,8 @@ Utility functions for NetworkX static and temporal graphs.
 .. autosummary::
 
     combine_snapshots
+    from_adjacency_matrix
+    from_edgelist
     map_to_offsets
     propagate_snapshots
     temporal_edge_similarity
@@ -94,7 +96,8 @@ a top-level function and also as a :class:`~networkx_temporal.classes.TemporalGr
 .. rubric:: Functions
 """
 
-from .convert.cugraph import to_cugraph
+from .adjacency import from_adjacency_matrix
+from .convert.cugraph import to_cugraph  # to_pylibcugraph
 from .convert.cupy import to_cupy
 from .convert.dgl import to_dgl
 from .convert.dynetx import to_dynetx
@@ -109,6 +112,7 @@ from .convert.stellargraph import to_stellargraph
 from .convert.teneto import to_teneto
 from .convert.torch_geometric import to_torch_geometric
 from .edges import (
+    from_edgelist,
     get_edge_attributes,
     get_unique_edge_attributes,
     map_attr_to_edges,
@@ -168,6 +172,8 @@ __all__ = (
     "temporal_node_matrix",
     "temporal_node_similarity",
     "temporal_split",
+    "from_adjacency_matrix",
+    "from_edgelist",
     "to_adjacency_matrix",
     "to_supra_adjacency_matrix",
     "is_events_graph",

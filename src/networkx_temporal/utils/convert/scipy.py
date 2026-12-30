@@ -72,15 +72,19 @@ def from_scipy(
 ) -> Union[TemporalGraph, StaticGraph]:
     """ Convert from sparse `SciPy <https://scipy.org>`__ matrix to NetworkX.
 
-    :param adj: A SciPy sparse matrix or list of matrices representing graph adjacencies.
+    :param adj: A SciPy sparse array/matrix, or a list of them, representing graph adjacencies.
     :param directed: If ``True``, returns a directed graph. Default is ``False``.
     :param multigraph: If ``True``, returns a multigraph. Default is ``True``.
     :param edge_attr: Edge attribute key used to store edge weights. Default is ``'weight'``.
+
+    :note: If ``directed=False``, adjacencies are expected to be symmetric. Entries below the
+        diagonal are ignored if ``multigraph=True`` (default); set ``multigraph=False``
+        to override corresponding entries above the diagonal when both are non-zero.
     """
     multigraph = True if multigraph is None else multigraph
     create_using = getattr(nx, f"{'Multi' if multigraph else ''}{'Di' if directed else ''}Graph")
 
-    if isinstance(adj, sp.spmatrix):
+    if sp.issparse(adj):
         return from_scipy_sparse_array(
             adj,
             parallel_edges=multigraph,
