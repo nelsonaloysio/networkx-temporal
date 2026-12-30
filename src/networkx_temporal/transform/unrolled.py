@@ -27,7 +27,7 @@ def from_unrolled(
 
     Edges :math:`(u_{t}, v_{t+\\delta})` are mapped to their original time step :math:`t`, that of
     their earlier node, as in :func:`~networkx_temporal.transform.to_unrolled`. Nodes are mapped
-    to their own time step, except node copies (with attribute ``utg_copy``), and keep their
+    to their own time step, except temporal node copies (marked ``utg_copy=True``), and keep their
     attributes; node labels are returned as strings. Snapshots without nodes are returned as empty
     graphs, up to the number of snapshots and ``index`` labels stored as graph attributes by
     :func:`~networkx_temporal.transform.to_unrolled`, if any, also kept in files (e.g., GraphML).
@@ -405,7 +405,13 @@ def to_unrolled(
         nx.set_node_attributes(UTG, {n: node_index[v] for n, v in labels.items()}, "utg_node_index")
 
     # Set name and graph attributes to restore the temporal graph, as values supported in files.
-    UTG.name = 'UnrolledTemporalGraph'
+    if TG.name:
+        UTG.name = f"{TG.name} (t={len(TG)})"
+    else:
+        is_directed = UTG.is_directed()
+        is_multigraph = UTG.is_multigraph()
+        UTG.name = f"Unrolled{'Multi' if is_multigraph else ''}{'Di' if is_directed else ''}Graph"
+
     UTG.graph["utg_delta"] = delta
     UTG.graph["utg_snapshots"] = len(TG)
     if not isinstance(TG.index, range):
