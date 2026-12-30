@@ -1,3 +1,4 @@
+from os import environ
 from types import SimpleNamespace
 from typing import List, Optional, Union
 import logging as log
@@ -13,6 +14,9 @@ _EPS = 1e-6
 _BUDGET = 1 << 22
 
 _DEVICE = "gpu" if _NX_GPU_AUTOCONFIG else "cpu"
+
+# Kernel for node-to-community connections: SpGEMM (default) or, if disabled, sort-based.
+_USE_SPGEMM = environ.get("USE_SPGEMM", "1").lower() in ("1", "true")
 
 
 def leiden_communities_temporal(
@@ -49,6 +53,10 @@ def leiden_communities_temporal(
     The ``afterburner`` filter for synchronous sweeps is adapted from Jet [2]_ for temporal
     settings, which evaluates local moves in advance with respect to an increase in multislice
     modularity.
+
+    Connections between nodes and communities are computed by a sparse matrix product (SpGEMM).
+    Setting ``USE_SPGEMM=0`` on the environment on import employs a sort-based reduction instead,
+    with sort buffers bounded by blocks of rows.
 
     .. [2] Gilbert, M. S. et al. (2024).
        Jet: Multilevel Graph Partitioning on Graphics Processing Units.
@@ -106,8 +114,8 @@ def leiden_communities_temporal(
 
     def make_level(adj, D):
         """ Per-level buffers shared by every sweep of a level: the row expansions
-        of ``D`` and ``adj``, the scaled degree matrix and its self term. Allocated
-        once per level.
+        of ``D`` and ``adj``, the row blocks of ``adj``, the scaled degree matrix
+        and its self term. Allocated once per level.
         """
         n = adj.shape[0]
         d_rows = xp.repeat(xp.arange(D.shape[0], dtype=xp.int64),
@@ -119,6 +127,8 @@ def leiden_communities_temporal(
             idx=xp.arange(n, dtype=xp.int64),
             adj_rows=xp.repeat(xp.arange(n, dtype=xp.int64),
                                xp.diff(adj.indptr).astype(xp.int64)),
+            # Row-aligned nonzero offsets (host), only used by the sort-based kernel.
+            blocks=None if _USE_SPGEMM else _row_blocks(adj, _BUDGET),
             keys_D=_csr_keys(D, n_slices, d_rows),
             # One entry per row holds at level 0, where every supra-node lives in a
             # single slice; hoisted so the fast-path in _row_dot does not cost a
@@ -127,11 +137,14 @@ def leiden_communities_temporal(
             self_null=self_dot_scaled(Dc, D, d_rows),  # sum_t Dc[i,t] * D[i,t].
         )
 
-    def connections(adj, labels, n):
+    def connections(adj, labels, n, rows, blocks):
         """ Node-to-label connection triples ``(row, col, data)`` of ``adj @ P``, where
-        ``P`` is the one-hot matrix of ``labels``. Callers must not rely on column
-        order within a row, which SciPy's product leaves unsorted.
+        ``P`` is the one-hot matrix of ``labels``. Kernel is set by ``USE_SPGEMM``;
+        ``rows`` and ``blocks`` are only used by the sort-based one. Callers must not
+        rely on column order within a row, which SciPy's product leaves unsorted.
         """
+        if not _USE_SPGEMM:
+            return _relabel_reduce(adj, labels, n, rows, blocks)
         P = xsp.csr_matrix((xp.ones(n, dtype=adj.dtype), labels,
                             xp.arange(n + 1, dtype=xp.int64)), shape=(n, n))
         S = (adj @ P).tocoo()
@@ -196,7 +209,7 @@ def leiden_communities_temporal(
         v_rows = xp.repeat(lv.idx, xp.diff(volume.indptr).astype(xp.int64))
         keys_vol = _csr_keys(volume, n_slices, v_rows)
 
-        node, cand, conn = connections(lv.adj, comm, lv.n)
+        node, cand, conn = connections(lv.adj, comm, lv.n, lv.adj_rows, lv.blocks)
         own = cand == comm[node]
         q = xp.sum(conn * own, dtype=xp.float64) - xp.sum(
             self_dot_scaled(scale_cols(volume, coef), volume, v_rows))
@@ -302,6 +315,11 @@ def leiden_communities_temporal(
         adj_in = xsp.csr_matrix(
             (lv.adj.data[keep], lv.adj.indices[keep], csum[lv.adj.indptr]),
             shape=lv.adj.shape)
+        # Row expansion and row blocks of adj_in, shared by every refinement sweep.
+        # The mask preserves CSR order, so the kept entries of adj_rows are its rows.
+        rows_in = blocks_in = None
+        if not _USE_SPGEMM:
+            rows_in, blocks_in = lv.adj_rows[keep], _row_blocks(adj_in, _BUDGET)
 
         # Parts only ever absorb singletons from their own community, and a part
         # label is always the id of one of its members, so the label -> community
@@ -315,7 +333,7 @@ def leiden_communities_temporal(
             vol_sub_c = scale_cols(vol_sub, coef)
             size = xp.bincount(part, minlength=n)
 
-            node, cand, conn = connections(adj_in, part, n)
+            node, cand, conn = connections(adj_in, part, n, rows_in, blocks_in)
 
             # Check if each part is well-connected to the rest of its community:
             # with adj_in, total - internal is the cut E(q, c \ q). Uses float64
@@ -649,6 +667,72 @@ def _split_components(adj, labels, rows=None):
         if bool((new == root).all()):
             return root
         root = new
+
+
+def _row_blocks(adj, budget):
+    """ Nonzero offsets that cut a CSR matrix into blocks of whole rows of about
+    ``budget`` nonzeros each. A row longer than ``budget`` forms its own block.
+
+    Depends only on the sparsity pattern, so it is computed once per matrix (one
+    host transfer of ``nnz / budget`` offsets).
+    """
+    nnz = int(adj.nnz)
+    if nnz <= budget:
+        return [0, nnz]
+    xp, _ = _module_of(adj.data)
+    cuts = xp.arange(budget, nnz, budget, dtype=xp.int64)
+    starts = adj.indptr[xp.searchsorted(adj.indptr, cuts, side="right") - 1]
+    return sorted({0, nnz, *(int(s) for s in starts.tolist())})
+
+
+def _relabel_reduce(adj, labels, n_labels, rows, blocks):
+    """ Node-to-label connection triples ``(row, col, data)`` of ``adj @ P``, where
+    ``P`` is the one-hot matrix of ``labels``, without forming ``P`` or an SpGEMM.
+
+    Each nonzero ``(i, j, w)`` of ``adj`` contributes ``w`` to ``(i, labels[j])``, so
+    the product is a relabeling of the column indices followed by a reduce-by-key on
+    ``i * n_labels + labels[j]``. Blocks of whole rows (``blocks``, from ``_row_blocks``)
+    keep every key within one block, so sort buffers scale with the block, not with
+    ``nnz(adj)``. Sums are scattered into buffers of ``nnz(adj)`` entries (an upper
+    bound on the output) at an offset kept on device: blocks add no host syncs, and one
+    sync reads the output size. ``rows`` is the row expansion of ``adj``.
+
+    Single call site so a future distributed backend is a substitution rather than a rewrite
+    of the move and refinement phases. Output is (sorted by row, then label, no duplicates),
+    with the index and value dtypes of the former cuSPARSE product (int32 when shape allows).
+
+    NOTE: Duplicates are summed with ``scatter_add``, so on GPU the order of
+    floating-point additions within a (row, label) pair may vary across runs.
+    """
+    xp, xpx = _module_of(adj.data)
+    nnz = int(adj.nnz)
+    idx = np.int32 if max(adj.shape[0], n_labels) <= np.iinfo(np.int32).max else np.int64
+    row = xp.empty(nnz, dtype=idx)
+    col = xp.empty(nnz, dtype=idx)
+    val = xp.zeros(nnz, dtype=adj.data.dtype)
+    if nnz == 0:
+        return row, col, val
+
+    k = xp.int64(n_labels)
+    base = xp.zeros(1, dtype=xp.int64)  # Output offset of the current block, on device.
+
+    for lo, hi in zip(blocks[:-1], blocks[1:]):
+        key = rows[lo:hi] * k
+        key += labels[adj.indices[lo:hi]]
+        order = xp.argsort(key)
+        key = key[order]
+
+        # Output slot of each entry: block offset plus the number of key changes before it.
+        dest = xp.concatenate((base, base + xp.cumsum(key[1:] != key[:-1], dtype=xp.int64)))
+        xpx.scatter_add(val, dest, adj.data[lo:hi][order])
+        r, c = xp.divmod(key, k)
+
+        row[dest] = r  # Duplicates in ``dest`` write identical values.
+        col[dest] = c
+        base = dest[-1:] + 1
+
+    total = int(base[0])
+    return row[:total], col[:total], val[:total]
 
 
 def _csr_keys(M, n_cols, rows=None):
