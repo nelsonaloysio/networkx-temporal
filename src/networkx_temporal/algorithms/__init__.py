@@ -1,7 +1,7 @@
 """
 Algorithms and metrics for temporal graphs.
 
-.. rubric:: Community detection - Summary
+.. rubric:: Summary -- Community detection
 
 .. autosummary::
 
@@ -12,7 +12,7 @@ Algorithms and metrics for temporal graphs.
     spectral_clustering_bethe_hessian
     spectral_clustering_modularity
 
-.. rubric:: Node metrics - Summary
+.. rubric:: Node functions
 
 .. autosummary::
 
@@ -25,7 +25,7 @@ Algorithms and metrics for temporal graphs.
     bridging_centrality
     brokering_centrality
 
-.. rubric:: Graph metrics - Summary
+.. rubric:: Graph functions
 
 .. autosummary::
 
@@ -38,25 +38,27 @@ Algorithms and metrics for temporal graphs.
     modularity_multislice
     modularity_spectral
 
-.. rubric:: Note
+.. note::
 
-Setting ``NX_GPU_AUTOCONFIG=1`` in the environment sets ``device='gpu'`` as default on supported
-functions. The :attr:`~networkx_temporal.algorithms.is_gpu_enabled` variable allows to check if GPU
-acceleration is enabled by default:
+    Set ``NX_GPU_AUTOCONFIG=1`` in the environment before package import to make
+    ``device='gpu'`` the default on supported functions. The
+    :attr:`~networkx_temporal.algorithms.is_gpu_enabled` variable can be used to check it as in:
 
-.. code-block:: python
+    .. code-block:: python
 
-    >>> import os
-    >>> os.environ["NX_GPU_AUTOCONFIG"] = "1"  # Enable GPU acceleration by default.
-    >>>
-    >>> import networkx_temporal as tx
-    >>> tx.is_gpu_enabled                      # Check whether GPU acceleration is enabled.
+        >>> import os
+        >>> os.environ["NX_GPU_AUTOCONFIG"] = "1"  # Enable GPU acceleration by default.
+        >>>
+        >>> import networkx_temporal as tx
+        >>> tx.is_gpu_enabled                      # Check whether GPU acceleration is enabled.
 
-    True
+        True
 
-A compatible device and the required libraries must be installed for GPU acceleration to work.
-See the `GPU acceleration <../examples/gpu.html#accelerating-temporal-graph-algorithms>`__ page
-for installation instructions, examples of usage, and result comparisons.
+    A compatible device and the required libraries must be installed for GPU acceleration to work.
+    See the `GPU acceleration <../examples/gpu.html>`__ page
+    for installation instructions, examples, and result comparisons.
+
+-----
 
 .. rubric:: Functions
 """

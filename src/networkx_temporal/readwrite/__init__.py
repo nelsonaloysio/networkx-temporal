@@ -1,12 +1,14 @@
 """
-Input/Output functions for temporal graphs.
+Input/Output functions to read and write graphs to files and file-like objects.
 
-.. rubric:: Summary - Graph I/O Functions
+.. rubric:: Summary
 
 .. autosummary::
 
     read_graph
     write_graph
+
+-----
 
 .. rubric:: Functions
 """

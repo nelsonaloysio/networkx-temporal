@@ -158,7 +158,9 @@ def generate_community_vector(
 
         array([0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1])
 
-    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+    .. versionchanged:: 1.5
+
+        Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
 
     :param nodes: An ``int`` with the number of nodes per community
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -348,9 +350,13 @@ def generate_degree_vector(
 
     |
 
-    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+    .. versionchanged:: 1.5
 
-    .. versionchanged:: 1.5 Accepts a size of zero (returns ``[]``) and checks ``alpha > 1``.
+        Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+
+    .. versionchanged:: 1.5
+
+        Accepts a size of zero (returns ``[]``) and checks ``alpha > 1``.
 
     :param nodes: An ``int`` with the number of nodes in the network
         or a ``list`` with the number of nodes in each community (their sizes).
@@ -594,7 +600,9 @@ def transition_node_memberships(
 
         [0 2 1 0 1 0]
 
-    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+    .. versionchanged:: 1.5
+
+        Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
 
     :param communities: Community assignments of nodes, either as a vector (hard clusters)
         or a matrix (soft clusters).

@@ -70,7 +70,9 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_dict_views()
     test_snapshot_index()
     test_index_files()
+    test_read_graph_name()
     test_index_interval()
+    test_restored_aliases()
     test_unique_edges()
     test_degree_centrality()
     test_centralization()
@@ -521,6 +523,48 @@ def test_index_interval() -> None:
         assert _raises(lambda: TG.index_node(0, interval), ValueError)
 
 
+def test_restored_aliases() -> None:
+    log.info("test_restored_aliases")
+    TG = tx.example_sbm_graph()
+
+    def deprecated(func, *args, **kwargs):
+        """ Returns the output of a call, checking that it warns once with `DeprecationWarning`. """
+        with catch_warnings(record=True) as warnings:
+            simplefilter("always")
+            result = func(*args, **kwargs)
+        assert [w.category for w in warnings] == [DeprecationWarning], func
+        return result
+
+    # Names removed in 1.4 return the same values as their replacements.
+    for method in ("jaccard", "intersect", "overlap", "dice", "geometric", "union"):
+        assert deprecated(tx.temporal_node_matrix, TG, method=method) == \
+            tx.temporal_node_similarity(TG, method=method)
+        assert deprecated(tx.temporal_edge_matrix, TG, method=method) == \
+            tx.temporal_edge_similarity(TG, method=method)
+    union = tx.temporal_node_similarity(TG, method="union")
+    assert all(v >= 1 for row in union for v in row)  # |A ∪ B| / |A|
+
+    labels = [[i % 2 for i in range(G.order())] for G in TG]
+    assert deprecated(tx.multislice_modularity, TG, labels, interslice_weight=0.5) == \
+        tx.modularity_multislice(TG, labels, interslice_weight=0.5)
+
+    adj = tx.to_scipy(TG.to_static())
+    z = [i % 2 for i in range(adj.shape[0])]
+    assert deprecated(tx.spectral_modularity, adj, z) == \
+        tx.modularity_spectral(adj, z, directed=True)
+    assert deprecated(tx.spectral_modularity, A=adj, communities=z, resolution=2.0) == \
+        tx.modularity_spectral(adj, z, resolution=2.0, directed=True)
+
+    # Neighbors across snapshots, in a single list: `temporal_` follows edge direction as in
+    # version 1.4.5, and `all_temporal_` does not.
+    TG_ = tx.from_events([("a", "b", 0), ("c", "a", 1), ("a", "b", 2)], directed=True)
+    assert TG_.temporal_neighbors("a") == ["b"]
+    assert sorted(TG_.all_temporal_neighbors("a")) == ["b", "c"]
+    assert TG_.temporal_neighbors("z") == TG_.all_temporal_neighbors("z") == []
+    TG_ = TG_.to_undirected()
+    assert sorted(TG_.temporal_neighbors("a")) == sorted(TG_.all_temporal_neighbors("a")) == ["b", "c"]
+
+
 def test_unique_edges() -> None:
     log.info("test_unique_edges")
     for multigraph in (True, False):
@@ -739,12 +783,16 @@ def test_generator_types() -> None:
     assert _raises(lambda: g.generate_block_matrix(2, p="0.5"), TypeError)
     assert _raises(lambda: g.community_matrix_from_vector([0.0, 1.0]), TypeError)
 
-    # A single community vector, non-empty and with non-negative labels.
+    # Community vectors, non-empty and with non-negative labels; multiple vectors are stacked.
     assert g.community_matrix_from_vector((0, 2)).tolist() == [[1, 0, 0], [0, 0, 1]]
-    assert _raises(lambda: g.community_matrix_from_vector([0, 1], [1, 1]), TypeError)
+    assert g.community_matrix_from_vector([0, 1], [1, 1]).tolist() == [
+        [1, 0], [0, 1], [0, 1], [0, 1]]
+    assert _raises(lambda: g.community_matrix_from_vector(), TypeError)
     assert _raises(lambda: g.community_matrix_from_vector(np.eye(2, dtype=int)), TypeError)
+    assert _raises(lambda: g.community_matrix_from_vector([0, 1], [0.0]), TypeError)
     for vector in ([], [0, -1]):
         assert _raises(lambda: g.community_matrix_from_vector(vector), ValueError)
+        assert _raises(lambda: g.community_matrix_from_vector([0, 1], vector), ValueError)
     assert _raises(lambda: g.transition_node_memberships(0, np.eye(2)), TypeError)
 
     # Community sizes may be zero (empty communities), but not negative.
@@ -841,8 +889,8 @@ def test_unrolled_graph():
                 assert len(RTG) == len(TG), f"snapshot length differs: {config}, via={via}"
                 assert list(RTG.index) == list(TG.index), f"index differs: {config}, via={via}"
                 assert RTG.is_directed() == TG.is_directed(), f"directedness: {config}, via={via}"
-                # NOTE: Unrolled graphs always return multigraphs.
-                assert RTG.is_multigraph()
+                # NOTE: Returned graphs are multigraphs if the unrolled graph is.
+                assert RTG.is_multigraph() == UTG_.is_multigraph()
 
                 for t, (a, b) in enumerate(zip(canon(TG, strip), canon(RTG, strip))):
                     nodes, edges = a
@@ -1034,9 +1082,16 @@ def test_unrolled_delta() -> None:
         UTG = tx.to_unrolled(tx.from_events([(1, 2, 0)]))
     assert [w.category for w in warnings] == [UserWarning]
     assert list(tx.from_unrolled(UTG)[0]) == ["1", "2"]
-    # Temporal graphs are returned as multigraphs.
+    # Temporal graphs are returned as multigraphs only if the unrolled graph is, unless set.
     UTG = tx.to_unrolled(tx.temporal_graph(t=1, multigraph=False))
-    assert tx.from_unrolled(UTG).is_multigraph()
+    assert not tx.from_unrolled(UTG).is_multigraph()
+    assert tx.from_unrolled(UTG, multigraph=True).is_multigraph()
+    assert tx.from_unrolled(tx.to_unrolled(tx.temporal_graph(t=1))).is_multigraph()
+    TG_ = tx.temporal_graph(t=1)
+    TG_[0].add_edges_from([("a", "b"), ("a", "b")])
+    assert tx.from_unrolled(tx.to_unrolled(TG_))[0].size() == 2
+    assert _raises(lambda: tx.from_unrolled(tx.to_unrolled(TG_), multigraph=False), ValueError)
+    assert _raises(lambda: tx.from_unrolled(UTG, multigraph="yes"), TypeError)
     # Edge attributes without prefix are not taken as couplings.
     TG_ = tx.temporal_graph(t=1)
     TG_[0].add_edge("a", "b", coupling=True)
@@ -1096,6 +1151,30 @@ def test_snap_attrs() -> None:
     assert ("AddStrAttrN", "z") in calls_list and ("AddIntAttrE", "x") in calls_list
 
 
+def test_read_graph_name() -> None:
+    log.info("test_read_graph_name")
+    TG = tx.from_events([("a", "b", 0), ("b", "c", 1)])
+    # Files are named after their path, but not byte data or buffers.
+    tx.write_graph(TG, "named-graph.graphml.zip")
+    try:
+        assert tx.read_graph("named-graph.graphml.zip").name == "named-graph"
+    finally:
+        remove("named-graph.graphml.zip")
+    assert tx.read_graph(tx.write_graph(TG, format="graphml")).name is None
+    assert tx.read_graph(io.BytesIO(tx.write_graph(TG, format="graphml"))).name is None
+    # Names may be set, or disabled with `False`.
+    data = tx.write_graph(TG, format="graphml")
+    assert tx.read_graph(data, name="custom").name == "custom"
+    tx.write_graph(TG, "named-graph.graphml.zip")
+    try:
+        assert tx.read_graph("named-graph.graphml.zip", name="custom").name == "custom"
+        assert tx.read_graph("named-graph.graphml.zip", name=False).name is None
+    finally:
+        remove("named-graph.graphml.zip")
+    for name in (True, 1, ["a"]):
+        assert _raises(lambda: tx.read_graph(data, name=name), TypeError)
+
+
 def test_draw_grid() -> None:
     log.info("test_draw_grid")
     TG = tx.temporal_graph(t=2)
@@ -1105,6 +1184,12 @@ def test_draw_grid() -> None:
         assert _raises(lambda: tx.draw(TG, **kwargs), ValueError)
     for kwargs in ({"nrows": 2.0}, {"ncols": True}):
         assert _raises(lambda: tx.draw(TG, **kwargs), TypeError)
+    # Layout is ignored with a warning if positions are set.
+    pos = {n: (0, 0) for n in TG.nodes(copies=False)}
+    with catch_warnings(record=True) as warnings:
+        simplefilter("always")
+        tx.draw(TG, pos=pos, layout="circular")
+    assert [w.category for w in warnings] == [UserWarning]
     # Titles show index labels, or graph names of unlabeled snapshots.
     TG.index = [None, "b"]
     TG[0].graph["name"] = "a"
@@ -1352,29 +1437,29 @@ def test_events_attrs_disk() -> None:
     ETG = tx.generators.dynamic_sbm(
         tx.generate_block_matrix(2, .5, .1), [0] * 5 + [1] * 5, t=3, as_events=True, seed=0)
     E, X = list(ETG), ETG.node_attrs
-    assert repr(ETG) == "TemporalEvents(%d events, node_attrs=True, edge_attrs=False)" % len(E)
+    assert repr(ETG) == "EventList(%d events, node_attrs=True, edge_attrs=False)" % len(E)
     assert snapshots(tx.from_events(ETG)) == snapshots(tx.from_events(E, node_attrs=X))
     assert _raises(lambda: tx.from_events(E, node_attrs=E), TypeError)
 
     # Events with optional attributes; edge attributes need one element per event.
-    ETG = tx.classes.TemporalEvents([("a", "b", 0)], {0: {"a": {"x": 1}}}, {"w": [5]})
+    ETG = tx.classes.EventList([("a", "b", 0)], {0: {"a": {"x": 1}}}, {"w": [5]})
     assert _unpack(ETG) == ([("a", "b", 0)], {0: {"a": {"x": 1}}}, {"w": [5]})
-    assert _unpack(tx.classes.TemporalEvents([("a", "b", 0)]))[1:] == (None, None)
+    assert _unpack(tx.classes.EventList([("a", "b", 0)]))[1:] == (None, None)
     G = tx.from_events(ETG)[0]
     assert G.nodes["a"] == {"x": 1} and list(G.edges(data="w")) == [("a", "b", 5)]
     # Explicit arguments take precedence over those of the object.
     assert tx.from_events(ETG, edge_attrs=[{"w": 1}])[0].edges["a", "b", 0]["w"] == 1
     # Behaves as a list of events.
     ev = [("a", "b", 0), ("b", "c", 1)]
-    ETG = tx.classes.TemporalEvents(ev)
+    ETG = tx.classes.EventList(ev)
     assert list(ETG) == ETG == ev and len(ETG) == 2 and ETG[1] == ("b", "c", 1)
     assert type(ETG[:1]) is list
     assert pickle.loads(pickle.dumps(ETG)).node_attrs is None
     # Requested attributes are kept, even if empty.
     empty = tx.to_events(tx.temporal_graph(t=2), node_attrs=True, edge_attrs=True)
-    assert repr(empty) == "TemporalEvents(0 events, node_attrs=True, edge_attrs=True)"
-    assert _raises(lambda: tx.classes.TemporalEvents([("a", "b", 0)], edge_attrs=[]), ValueError)
-    assert _raises(lambda: tx.classes.TemporalEvents([("a", "b", 0)], edge_attrs={"w": []}), ValueError)
+    assert repr(empty) == "EventList(0 events, node_attrs=True, edge_attrs=True)"
+    assert _raises(lambda: tx.classes.EventList([("a", "b", 0)], edge_attrs=[]), ValueError)
+    assert _raises(lambda: tx.classes.EventList([("a", "b", 0)], edge_attrs={"w": []}), ValueError)
     # Edge attributes need one value per event, as a list or in columns, instead of dropping events.
     ev = [("a", "b", 0), ("b", "c", 1)]
     for edge_attrs in ([{"w": 1}], [{"w": 1}] * 3, {"w": [1]}, {"w": [1, 2, 3]}):

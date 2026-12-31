@@ -1,5 +1,5 @@
 """
-Drawing functions for temporal graphs.
+Drawing and layout algorithm functions for temporal graphs.
 
 .. rubric:: Summary
 
@@ -14,6 +14,8 @@ Drawing functions for temporal graphs.
     draw_networkx_edge_labels
     layout
     unrolled_layout
+
+-----
 
 .. rubric:: Functions
 """

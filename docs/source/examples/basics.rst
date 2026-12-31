@@ -473,9 +473,9 @@ edges:
 
 .. code-block:: python
 
-   >>> tx.map_node_attr_to_edges(TG, "group", origin="source")
+   >>> tx.map_node_attr_to_edges(TG, "group", origin="both")
 
-   [{('a', 'b'): 0, ('a', 'd'): 0, ('b', 'c'): 1}]
+   [{('a', 'b'): (0, 1), ('a', 'd'): (0, None), ('b', 'c'): (1, 1)}]
 
 
 Similarity of node and edge sets

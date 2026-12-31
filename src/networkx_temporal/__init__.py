@@ -14,23 +14,23 @@ Top-level module for the package.
     typing
     utils
 
-.. rubric:: Note
+.. note::
 
-Some classes and functions are exposed at the top level for convenience and may also be accessed via the
-individual modules. For example, the :class:`~networkx_temporal.classes.TemporalGraph` class
-can be imported by running:
+    For convenience, some classes and functions are exposed at the top level for convenience and
+    their individual modules. For example, the :class:`~networkx_temporal.classes.TemporalGraph`
+    class can be imported by running:
 
-.. code-block:: python
+    .. code-block:: python
 
-    >>> from networkx_temporal import TemporalGraph
+        >>> from networkx_temporal import TemporalGraph
 
-Or, alternatively, from the :mod:`~networkx_temporal.classes` module in which it is defined:
+    Or, alternatively, from the :mod:`~networkx_temporal.classes` module in which it is defined:
 
-.. code-block:: python
+    .. code-block:: python
 
-    >>> from networkx_temporal.classes import TemporalGraph
+        >>> from networkx_temporal.classes import TemporalGraph
 
-For detailed information on each class and function, please refer to the individual modules.
+    For detailed information on each class and function, please refer to their individual modules.
 """
 
 from .__version__ import __version__

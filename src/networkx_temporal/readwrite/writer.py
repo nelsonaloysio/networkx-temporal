@@ -58,7 +58,9 @@ def write_graph(
         <https://networkx.org/documentation/stable/reference/readwrite/index.html>`__
         from NetworkX for a list of supported formats.
 
-    .. versionchanged:: 1.5 Labeled snapshots are saved as ``{name}_{t}_{label}.{ext}``.
+    .. versionchanged:: 1.5
+
+        Labeled snapshots are saved as ``{name}_{t}_{label}.{ext}``.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object.
     :param object file: Binary file-like object or string containing path to ZIP file. Optional. If

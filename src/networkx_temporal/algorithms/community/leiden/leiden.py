@@ -41,8 +41,8 @@ def leiden_communities(
       [1]_ for static/temporal graphs (CPU only).
 
     - ``'cugraph'``: Parallelized optimization with
-    `cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__
-    for static graphs (NVIDIA GPUs only).
+      `cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__
+      for static graphs (NVIDIA GPUs only).
 
     Results may differ between backends and runs due to parallelism and floating point precision.
     Note that backends accept different keyword arguments; see their documentation for details.

@@ -13,10 +13,9 @@ Community detection
    `Jupyter notebook
    <https://github.com/nelsonaloysio/networkx-temporal/blob/main/notebook/networkx-temporal-04-community.ipynb>`__.
 
-
-Community detection is a fundamental task in network analysis. These simple examples demonstrate how
-a network's temporal dynamics can benefit the detection of its mesoscale structures, first for
-communities that remain fixed over time, and then for nodes that switch among communities.
+Community detection is a fundamental task in network analysis. The examples in this guide
+demonstrate how it can benefit from considering a network's temporal dynamics, including
+communities that remain fixed over time and those with nodes transitioning among them.
 
 
 Generate graph
@@ -33,15 +32,17 @@ nodes each present decreasing levels of assortativity (grow less densely connect
    >>> import networkx_temporal as tx
    >>>
    >>> TG = tx.TemporalGraph()
+   >>> ratio_change = .05
    >>>
-   >>> for r in [.05, .1, .15, .2]:
-   ...     p = tx.generate_block_matrix(k=5, p=1-r, q=0+r)
-   ...     G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=10)
-   ...     TG.add_snapshot(G)
+   >>> for t in range(4):
+   ...    r = ratio_change * t
+   ...    p = tx.generate_block_matrix(k=5, p=.95-r, q=.01+r)
+   ...    G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=0)
+   ...    TG.add_snapshot(G)
    >>>
    >>> print(TG)
 
-   TemporalGraph (t=4) with 25 nodes and 293 edges
+   TemporalGraph (t=4) with 25 nodes and 295 edges
 
 Let's plot the graphs, with colors representing communities and within-community edges:
 
@@ -63,12 +64,11 @@ Let's plot the graphs, with colors representing communities and within-community
    >>> pos = nx.circular_layout(TG.to_static())
    >>>
    >>> # Node options for all graphs; colorize nodes by block/community.
-   >>> node_color = [colors[x % len(colors)] for n, x in TG[0].nodes(data="block")]
+   >>> block = [[colors[x % len(colors)] for n, x in G.nodes(data="block")] for G in TG]
    >>>
    >>> # Plot snapshots with community ground truths.
-   >>> tx.draw(TG, pos=pos, labels=True,
-   ...         figsize=(12, 3.5), node_size=300,
-   ...         node_color=node_color, edge_color=(0, 0, 0, .3),
+   >>> tx.draw(TG, pos=pos, labels=True, figsize=(12, 3.5), node_size=300,
+   ...         temporal_node_color=block, edge_color=(0, 0, 0, .3),
    ...         suptitle="Ground truths")
 
 .. image:: ../../assets/figure/notebook/networkx-temporal-04-community_0.png
@@ -126,8 +126,8 @@ fails to retrieve the true communities (ground truths) in the network:
 .. image:: ../../assets/figure/notebook/networkx-temporal-04-community_1.png
    :align: center
 
-Running the same algorithm separately on each of the generated snapshots retrieves the correct
-clusters only on the first graph (:math:`t=0`). In addition, community indices (represented by their
+Running the same algorithm separately on each of the generated snapshots fails to retrieve the
+ground truth communities on the last snapshot. In addition, community indices (represented by their
 colors) are not fixed over snapshots, which makes it harder to track their mesoscale dynamics:
 
 .. code-block:: python
@@ -217,14 +217,14 @@ Let's compare the values obtained considering static, snapshot, and multislice g
    ...    Q = [round(q, 3) for q in Q]
    ...    print(f"{m}: Q = {Q} (mean: {mean:.3f})")
 
-   Static: Q = [0.332, 0.302, 0.315, 0.219] (mean: 0.292)
-   Snapshot: Q = [0.565, 0.468, 0.386, 0.259] (mean: 0.419)
-   Multislice: Q = [0.565, 0.468, 0.386, 0.23] (mean: 0.412)
+   Static: Q = [0.299, 0.283, 0.26, 0.232] (mean: 0.269)
+   Snapshot: Q = [0.723, 0.516, 0.346, 0.294] (mean: 0.470)
+   Multislice: Q = [0.723, 0.516, 0.346, 0.28] (mean: 0.466)
 
-Snapshot-based optimization of modularity returned values of :math:`Q` that are higher than those
-obtained by optimizing it on the static or multislice graphs, but they do not correspond to the
-ground truths. This illustrates how modularity optimization may yield misleading results when the
-assumptions of the quality function are not met by the network structure, as in this case.
+On the last snapshot, snapshot-based optimization returned a higher value of (static) modularity
+:math:`Q` than multislice optimization on the temporal graph, even though only the latter corresponds
+to the node ground truths in this example. This illustrates how modularity optimization may yield misleading results
+when the assumptions of the quality function are not met by the graph structure.
 
 The same observation can be made for conductance [4]_, where lower values correspond to more
 tightly knit communities, with comparatively fewer connections to the rest of the network:
@@ -237,9 +237,9 @@ tightly knit communities, with comparatively fewer connections to the rest of th
    ...    conductance = [round(c, 3) for c in conductance]
    ...    print(f"{m}: C = {conductance} (mean: {mean:.3f})")
 
-   Static: C = [0.336, 0.363, 0.356, 0.442] (mean: 0.374)
-   Snapshot: C = [0.233, 0.323, 0.414, 0.495] (mean: 0.366)
-   Multislice: C = [0.233, 0.323, 0.414, 0.572] (mean: 0.386)
+   Static: C = [0.32, 0.355, 0.404, 0.443] (mean: 0.380)
+   Snapshot: C = [0.072, 0.282, 0.451, 0.463] (mean: 0.317)
+   Multislice: C = [0.072, 0.282, 0.451, 0.519] (mean: 0.331)
 
 We see how the assumption that communities are assortative structures leads to suboptimal results
 as it is not shared by this network, which becomes decreasingly assortative over time.
@@ -258,7 +258,7 @@ for the partitioning:
    >>> Q_ms = tx.modularity_multislice(TG, multislice_assignments, interslice_weight=1)
    >>> print(f"Multislice: Q_ms = {Q_ms:.3f}")
 
-   Multislice: Q_ms = 0.519
+   Multislice: Q_ms = 0.547
 
 In this case, the value obtained from multislice Leiden optimization corresponds to the ground
 truth communities. A better description of the network is achieved by considering its temporal
@@ -391,15 +391,19 @@ row per partitioning:
 Leiden communities
 ------------------
 
-If a temporal graph is provided, :func:`~networkx_temporal.algorithms.leiden_communities` connects
-node copies with inter-slice couplings and optimizes multislice modularity [3]_, as seen before.
-Let's compare the ground truths to the clusters detected by two of its available backends:
+If a temporal graph is provided, :func:`~networkx_temporal.algorithms.leiden_communities` calls
+:func:`~networkx_temporal.algorithms.leiden_communities_temporal` and optimizes multislice
+modularity [3]_ in parallel. Alternative backends include
+`leidenalg <https://leidenalg.readthedocs.io/>`__ (sequential, CPU only)
+and `cuGraph <https://docs.nvidia.com/cugraph/latest/>`__ (static graphs, NVIDIA only),
+which may have different keyword arguments:
 
 .. code-block:: python
 
    >>> import leidenalg as la
    >>>
    >>> y_leiden = tx.leiden_communities(TG, seed=0)
+   >>>
    >>> y_leidenalg = tx.leiden_communities(
    ...     TG, backend="leidenalg", partition_type=la.RBConfigurationVertexPartition,
    ...     n_iterations=-1, seed=0)
@@ -419,23 +423,15 @@ keeping community indices fixed, avoiding post-processing optimization and label
 
    The ``'leidenalg'`` backend optimizes ``ModularityVertexPartition`` by default, which normalizes
    modularity by the number of edges in each snapshot, but not the weight of inter-slice couplings.
-   Couplings then prevail, and nodes do not switch communities over time. Set ``partition_type`` as
-   above to have both in the same scale.
-
-.. note::
-
-   If ``backend`` is unset, the parallelized
-   :func:`~networkx_temporal.algorithms.leiden_communities_temporal` implementation is used.
-   Alternatives include `leidenalg <https://leidenalg.readthedocs.io/>`__ (sequential, CPU only)
-   and `cuGraph <https://docs.nvidia.com/cugraph/latest/>`__ (static graphs, NVIDIA GPUs only).
 
 
 Spectral clustering
 -------------------
 
-Spectral clustering [5]_ is an alternative to greedy optimization if :math:`k` is known. The :func:`~networkx_temporal.algorithms.spectral_clustering`
-function supports the graph operators: ``'laplacian'`` (default), ``'bethe_hessian'``, and
-``'modularity'``.
+Spectral clustering [5]_ is an alternative to greedy optimization, especially if :math:`k` is
+known. The :func:`~networkx_temporal.algorithms.spectral_clustering` function supports the graph
+operators: ``'laplacian'`` (default), ``'bethe_hessian'``, and ``'modularity'``.
+Let's cluster the temporal graph ``TG`` we generated:
 
 .. code-block:: python
 
@@ -455,7 +451,7 @@ function supports the graph operators: ``'laplacian'`` (default), ``'bethe_hessi
    :func:`~networkx_temporal.algorithms.spectral_clustering_bethe_hessian`.
 
 On this graph, both algorithms return the same partitioning, up to the index (color) of each
-cluster. Let's see what happens if each snapshot is considered individually instead:
+cluster.  Let's see what happens if modularity is optimized separately on each snapshot instead:
 
 .. code-block:: python
 
@@ -474,12 +470,12 @@ over time. Tracking communities would then require matching the obtained partiti
 post-processing step, which is avoided by considering the graph's temporal dimension.
 
 
-Supra-graph clustering
-======================
+Clustering supra-graphs
+-----------------------
 
-A temporal graph may also be represented as a single static graph, or supra-graph [6]_, with one copy
-of a node for each snapshot it appears in, and edges coupling copies of the same node. This allows to
-employ algorithms that only support static graphs:
+A temporal graph may also be represented as a single static graph, or supra-graph [6]_, with one
+copy of a node for each snapshot it appears in, and edges coupling copies of the same node. This
+allows to employ algorithms that only support static graphs, such as the Leiden ``'cugraph'`` backend.
 
 .. code-block:: python
 
@@ -518,12 +514,11 @@ same partitioning for both the temporal graph and its supra-graph.
 .. note::
 
    In supra-graph representations, the number of nodes and edges increases due to temporal node
-   copies and edge couplings, which quickly becomes prohibitive for networks with a large number
-   of snapshots.
+   copies and edge couplings, which quickly becomes prohibitive for very large networks.
 
 
 Inter-slice coupling strength
------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The weight :math:`\omega` of inter-slice couplings, set with ``interslice_weight``, controls how
 strongly node copies are tied over time and may have a significant effect on the results.
@@ -558,7 +553,7 @@ Both :func:`~networkx_temporal.algorithms.leiden_communities` and
 
 .. seealso::
 
-   The `GPU acceleration <gpu.html>`__ guide for installation requirements, supported devices, and
+   The `GPU acceleration <gpu.html>`__ guide for requirements, supported devices, and
    runtime comparisons.
 
 -----

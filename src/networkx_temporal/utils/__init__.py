@@ -1,7 +1,7 @@
 """
-Utility functions for NetworkX static and temporal graphs.
+Utility functions and helpers for static and temporal graphs.
 
-.. rubric:: Summary  - Graph functions
+.. rubric:: Summary -- Graph operations
 
 .. autosummary::
 
@@ -15,7 +15,7 @@ Utility functions for NetworkX static and temporal graphs.
     to_adjacency_matrix
     to_supra_adjacency_matrix
 
-.. rubric:: Summary - Helper functions
+.. rubric:: Graph type checks
 
 .. autosummary::
 
@@ -26,29 +26,24 @@ Utility functions for NetworkX static and temporal graphs.
     is_temporal_graph
     is_unrolled_graph
 
-.. rubric:: Summary - Node functions
-
-.. autosummary::
-
-    get_node_attributes
-    get_unique_node_attributes
-    map_attr_to_nodes
-    map_edge_attr_to_nodes
-    map_partitions_to_nodes
-    partition_nodes
-
-.. rubric:: Summary - Edge functions
+.. rubric:: Node and edge attributes
 
 .. autosummary::
 
     get_edge_attributes
+    get_node_attributes
     get_unique_edge_attributes
+    get_unique_node_attributes
     map_attr_to_edges
+    map_attr_to_nodes
+    map_edge_attr_to_nodes
     map_node_attr_to_edges
     map_partitions_to_edges
+    map_partitions_to_nodes
     partition_edges
+    partition_nodes
 
-.. rubric:: Summary - Conversion functions
+.. rubric:: Conversion functions
 
 .. autosummary::
 
@@ -71,27 +66,46 @@ Utility functions for NetworkX static and temporal graphs.
     to_teneto
     to_torch_geometric
 
-.. rubric:: Note
+.. note::
 
-The :func:`~networkx_temporal.classes.TemporalGraph.convert` wrapper is available as
-a top-level function and also as a :class:`~networkx_temporal.classes.TemporalGraph` method:
+    The :func:`convert.convert` function is available through the
+    :class:`~networkx_temporal.classes.TemporalGraph` method
+    :meth:`~networkx_temporal.classes.TemporalGraph.convert`, and supports converting static and
+    temporal graphs to and from the supported libraries above.
 
-.. code-block:: python
+    For example, passing ``'igraph'`` calls :func:`~networkx_temporal.utils.to_igraph`
+    on the :func:`~networkx_temporal.generators.example_sbm_graph` loaded below:
 
-    >>> import networkx_temporal as tx
-    >>> TG = tx.example_sbm_graph()
-    >>> TG.convert("igraph")
+    .. code-block:: python
 
-    [<igraph.Graph at 0x108198950>,
-     <igraph.Graph at 0x168589950>,
-     <igraph.Graph at 0x168589a50>]
+        >>> import networkx_temporal as tx
+        >>>
+        >>> TG = tx.example_sbm_graph()
+        >>> print(TG)
 
-.. code-block:: python
+    TemporalMultiGraph (t=3) with 75 nodes and 620 edges
 
-    >>> G = TG.to_static()
-    >>> tx.convert(G, "igraph")
+    .. code-block:: python
 
-    <igraph.Graph at 0x168589150>
+        >>> TG_igraph = TG.convert("igraph")
+        >>> TG_igraph
+
+        [<igraph.Graph at 0x132ea8050>,
+        <igraph.Graph at 0x132ea8170>,
+        <igraph.Graph at 0x132ea8290>]
+
+    Or converting the static graph obtained aggregating all snapshots after calling
+    :func:`~networkx_temporal.transform.to_static`:
+
+    .. code-block:: python
+
+        >>> G = TG.to_static()
+        >>> G_igraph = tx.convert(G, "igraph")
+        >>> G_igraph
+
+        <igraph.Graph at 0x132dbcb90>
+
+-----
 
 .. rubric:: Functions
 """

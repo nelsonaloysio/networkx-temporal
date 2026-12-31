@@ -6,3 +6,4 @@
 
 .. automodule:: networkx_temporal.algorithms
    :members:
+   :exclude-members: multislice_modularity, spectral_modularity

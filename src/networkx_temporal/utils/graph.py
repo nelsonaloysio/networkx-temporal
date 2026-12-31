@@ -72,7 +72,7 @@ def combine_snapshots(graphs: List[TemporalGraph]) -> TemporalGraph:
 
 
 def map_to_offsets(TG: Union[TemporalGraph, list], values: list) -> list:
-    """ Maps flat list of values to temporal node offsets.
+    """ Maps list of indices to temporal node offsets.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object or
         :meth:`~networkx_temporal.classes.TemporalGraph.offsets` list.
@@ -202,7 +202,9 @@ def to_adjacency_matrix(
         or ``device='gpu'``, respectively. The resulting matrix can be made dense with
         ``.todense()``.
 
-    .. versionchanged:: 1.5 Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
+    .. versionchanged:: 1.5
+
+        Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.
@@ -329,7 +331,9 @@ def to_supra_adjacency_matrix(
         or ``device='gpu'``, respectively. The resulting matrix can be made dense with
         ``.todense()``.
 
-    .. versionchanged:: 1.5 Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
+    .. versionchanged:: 1.5
+
+        Default ``device`` is selected from ``NX_GPU_AUTOCONFIG``.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.

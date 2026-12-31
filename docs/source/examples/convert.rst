@@ -297,7 +297,7 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_events`:
 
 The events are returned as a list. To preserve node and edge attributes from the temporal graph
 as well, use ``node_attrs`` and ``edge_attrs``, which return a
-:class:`~networkx_temporal.classes.TemporalEvents` instead: a list of events, with ``node_attrs``
+:class:`~networkx_temporal.classes.EventList` instead: a list of events, with ``node_attrs``
 as columns per snapshot, ``{t: {name: [values], '_index': [ids]}, '_name': [nodes]}``, and
 ``edge_attrs`` as columns, ``{name: [values]}``, with one value per event:
 
@@ -306,7 +306,7 @@ as columns per snapshot, ``{t: {name: [values], '_index': [ids]}, '_name': [node
    >>> ETG = TG.to_events(node_attrs=True, edge_attrs=True)
    >>> ETG
 
-   TemporalEvents(9 events, node_attrs=True, edge_attrs=True)
+   EventList(9 events, node_attrs=True, edge_attrs=True)
 
 :const:`ETG` → :const:`TG`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -545,7 +545,7 @@ offer a high-level interface:
    >>> TG = tx.read_graph("temporal-graph.graphml.zip")
    >>> print(TG)
 
-   TemporalDiGraph (t=4) with 6 nodes and 9 edges
+   TemporalDiGraph named 'temporal-graph' (t=4) with 6 nodes and 9 edges
 
 File formats supported by the installed version of NetworkX may be used to read and write temporal
 graph data, including GML, GEXF, GraphML, Pajek, LEDA, and adjacency list formats.

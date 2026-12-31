@@ -417,7 +417,7 @@ def test_convert() -> None:
     tx.write_graph(TG, "temporal-graph.graphml.zip")
     TG = tx.read_graph("temporal-graph.graphml.zip")
     remove("temporal-graph.graphml.zip")
-    assert str(TG) == "TemporalDiGraph (t=4) with 6 nodes and 9 edges"
+    assert str(TG) == "TemporalDiGraph named 'temporal-graph' (t=4) with 6 nodes and 9 edges"
 
     byte_data = tx.write_graph(TG, format="graphml")
     TG = tx.read_graph(byte_data)
@@ -713,12 +713,15 @@ def test_community() -> None:
     log.info("Generate graph")
     TG = tx.TemporalGraph()
 
-    for r in [.05, .1, .15, .2]:
-        p = tx.generate_block_matrix(k=5, p=1-r, q=0+r)
-        G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=10)
+    ratio_change = .05
+
+    for t in range(4):
+        r = ratio_change * t
+        p = tx.generate_block_matrix(k=5, p=.95-r, q=.01+r)
+        G = nx.stochastic_block_model(p=p, sizes=[5]*5, seed=0)
         TG.add_snapshot(G)
 
-    assert str(TG) == "TemporalGraph (t=4) with 25 nodes and 293 edges"
+    assert str(TG) == "TemporalGraph (t=4) with 25 nodes and 295 edges"
 
     colors = plt.cm.tab10.colors
 
@@ -735,12 +738,12 @@ def test_community() -> None:
     pos = nx.circular_layout(TG.to_static())
 
     # Node options for all graphs; colorize nodes by block/community.
-    node_color = [colors[x % len(colors)] for n, x in TG[0].nodes(data="block")]
+    block = [[colors[x % len(colors)] for n, x in G.nodes(data="block")] for G in TG]
 
     # Plot snapshots with community ground truths.
     tx.draw(TG, pos=pos, labels=True,
             figsize=(12, 3.5), node_size=300,
-            node_color=node_color, edge_color=(0, 0, 0, .3),
+            temporal_node_color=block, edge_color=(0, 0, 0, .3),
             suptitle="Ground truths")
 
     log.info("Optimizing static modularity")
@@ -772,7 +775,7 @@ def test_community() -> None:
                 for t, G in enumerate(TG)
             ],
             connectionstyle="arc3,rad=0.1",
-            suptitle="Modularity optimization on graph snapshots")
+            suptitle="Modularity optimization on each graph snapshot")
 
     log.info("Optimizing multislice modularity")
     multislice_assignments = tx.leiden_communities(TG, seed=0)
@@ -805,9 +808,9 @@ def test_community() -> None:
        results[m] = (Q, f"{mean:.3f}")
 
     assert results == {
-        "Static": ([0.332, 0.302, 0.315, 0.219], "0.292"),
-        "Snapshot": ([0.565, 0.468, 0.386, 0.259], "0.419"),
-        "Multislice": ([0.565, 0.468, 0.386, 0.23], "0.412"),
+        "Static": ([0.299, 0.283, 0.26, 0.232], "0.269"),
+        "Snapshot": ([0.723, 0.516, 0.346, 0.294], "0.470"),
+        "Multislice": ([0.723, 0.516, 0.346, 0.28], "0.466"),
     }
 
     results = {}
@@ -818,14 +821,14 @@ def test_community() -> None:
        results[m] = (conductance, f"{mean:.3f}")
 
     assert results == {
-        "Static": ([0.336, 0.363, 0.356, 0.442], "0.374"),
-        "Snapshot": ([0.233, 0.323, 0.414, 0.495], "0.366"),
-        "Multislice": ([0.233, 0.323, 0.414, 0.572], "0.386"),
+        "Static": ([0.32, 0.355, 0.404, 0.443], "0.380"),
+        "Snapshot": ([0.072, 0.282, 0.451, 0.463], "0.317"),
+        "Multislice": ([0.072, 0.282, 0.451, 0.519], "0.331"),
     }
 
     log.info("Time-aware quality functions")
     Q_ms = tx.modularity_multislice(TG, multislice_assignments, interslice_weight=1)
-    assert f"{Q_ms:.3f}" == "0.519"
+    assert f"{Q_ms:.3f}" == "0.547"
 
     log.info("Mixed-membership communities")
     TG = tx.TemporalGraph()

@@ -125,9 +125,13 @@ def stochastic_block_model(
        Stochastic Blockmodels and Community Structure in Networks.
        doi: `10.1103/PhysRevE.83.016107 <https://doi.org/10.1103/PhysRevE.83.016107>`__
 
-    .. versionchanged:: 1.5 Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+    .. versionchanged:: 1.5
 
-    .. versionchanged:: 1.5 Returns an ``EventList`` if ``as_events=True``.
+        Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
+
+    .. versionchanged:: 1.5
+
+        Returns an ``EventList`` if ``as_events=True``.
 
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative

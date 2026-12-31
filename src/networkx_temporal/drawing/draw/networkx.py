@@ -176,7 +176,9 @@ def draw_networkx(
           <../examples/community.html>`__
           pages for more examples using this function to plot simple temporal graphs.
 
-    .. versionchanged:: 1.5 Warns if both ``pos`` and ``layout`` are defined; ``layout`` is ignored.
+    .. versionchanged:: 1.5
+
+        Warns if both ``pos`` and ``layout`` are defined; ``layout`` is ignored.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
         object.

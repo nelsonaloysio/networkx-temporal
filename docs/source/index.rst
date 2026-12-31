@@ -152,12 +152,12 @@ while the number of snapshots to be created may likewise be specified with the `
 
 Note that the total number of nodes may vary, while the total number of edges is preserved.
 
-.. note::
+.. hint::
 
-   The :func:`~networkx_temporal.classes.TemporalGraph.slice` method creates a snapshot
-   for each unique attribute value in the graph. It returns `subgraph views
+   The :func:`~networkx_temporal.classes.TemporalGraph.slice` method by default creates a snapshot
+   for each binned data interval. It can also return `subgraph views
    <https://networkx.org/documentation/stable/reference/classes/generated/networkx.classes.graphviews.subgraph_view.html>`__
-   of the original graph by default, so no data is copied unless otherwise specified.
+   of the graph by default, so no data is copied unless otherwise specified.
 
 
 Save and load data
@@ -248,21 +248,8 @@ a :class:`~networkx_temporal.classes.TemporalGraph` between different
    >>> UTG = TG.to_unrolled()    # TG = tx.from_unrolled(UTG)
 
 In addition, it allows to :func:`~networkx_temporal.classes.TemporalGraph.convert` both static and
-temporal graphs to the following `library formats <examples/convert.html#external-library-formats>`__:
-`cuGraph <https://docs.rapids.ai/api/cugraph/stable/>`__,
-`CuPy <https://cupy.dev>`__,
-`Deep Graph Library <https://www.dgl.ai>`__,
-`DyNetX <https://dynetx.readthedocs.io>`__,
-`graph-tool <https://graph-tool.skewed.de>`__,
-`igraph <https://igraph.org/python/>`__,
-`NetworKit <https://networkit.github.io>`__,
-`NumPy <https://numpy.org/>`__,
-`Pandas <https://pandas.pydata.org>`__,
-`PyTorch Geometric <https://pytorch-geometric.readthedocs.io>`__,
-`SciPy <https://scipy.org>`__,
-`SNAP <https://snap.stanford.edu>`__,
-`StellarGraph <https://stellargraph.readthedocs.io>`__,
-and `Teneto <https://teneto.readthedocs.io>`__.
+temporal graphs among different
+`library formats <examples/convert.html#external-library-formats>`__:
 
 .. code-block:: python
 

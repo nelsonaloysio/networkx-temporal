@@ -68,10 +68,6 @@ def modularity(
         The :func:`~networkx_temporal.algorithms.modularity_multislice` function for a temporal
         generalization of the metric.
 
-    .. deprecated:: 1.5
-
-        Argument ``sparse`` has no effect: builds a SciPy matrix if ``spectral=True``.
-
     .. [10] A. Clauset, M. E. J. Newman, C. Moore (2004). Finding community structure in very
         large networks. Phys. Rev. E 70.6 (2004).
         doi: `10.1103/PhysRevE.70.066111 <https://doi.org/10.1103/PhysRevE.70.066111>`__.
@@ -261,7 +257,9 @@ def modularity_spectral(
     .. [12] Newman, M. E. J. (2006). Modularity and community structure in networks.
        Proceedings of the National Academy of Sciences, 103(23), 8577-8582.
 
-    .. versionchanged:: 1.5 Argument ``weight`` must be a boolean; ``False`` binarizes edges.
+    .. versionchanged:: 1.5
+
+        Argument ``weight`` must be a boolean; ``False`` binarizes edges.
 
     .. deprecated:: 1.5 Argument ``gamma`` deprecated in favor of ``resolution``.
 
@@ -351,7 +349,7 @@ def multislice_modularity(*args, **kwargs):
 
 
 def spectral_modularity(*args, **kwargs):
-    """ Deprecated alias of :func:`modularity_spectral`, restored from version 1.3.
+    """ Deprecated alias of :func:`modularity_spectral`.
 
     .. deprecated:: 1.5
 

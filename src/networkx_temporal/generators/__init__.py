@@ -1,14 +1,15 @@
-"""
-Generative models for temporal networks.
 
-.. rubric:: Summary - Models
+"""
+Generative models, dataset loaders, and helpers for temporal networks.
+
+.. rubric:: Summary -- Models
 
 .. autosummary::
 
     dynamic_stochastic_block_model
     stochastic_block_model
 
-.. rubric:: Summary - Dataset loaders
+.. rubric:: Dataset loaders
 
 .. autosummary::
 
@@ -19,7 +20,7 @@ Generative models for temporal networks.
     school_graph
     travian_graph
 
-.. rubric:: Summary - Utilities
+.. rubric:: Helper functions
 
 .. autosummary::
 
@@ -30,6 +31,8 @@ Generative models for temporal networks.
     generate_degree_vector
     generate_transition_matrix
     transition_node_memberships
+
+-----
 
 .. rubric:: Functions
 """

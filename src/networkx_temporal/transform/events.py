@@ -45,7 +45,9 @@ def from_events(
         <../examples/convert.html#graph-representations>`__
         page for details and examples.
 
-    .. versionchanged:: 1.5 ``node_attrs`` must be ``{t: {node: attrs}}``; other formats raise ``TypeError``.
+    .. versionchanged:: 1.5
+
+        ``node_attrs`` must be ``{t: {node: attrs}}``; other formats raise ``TypeError``.
 
     :param events: List of 3-tuple or 4-tuple edge-level events, or an array with one row each.
         If a :class:`~networkx_temporal.classes.EventList`, as returned by
@@ -256,9 +258,13 @@ def to_events(
     Node attributes are saved as ``[t, columns]`` pairs rather than as a dictionary, as JSON keys
     are always strings. Nodes and attribute values must be valid JSON types in this example.
 
-    .. versionchanged:: 1.5 Returns an ``EventList`` if ``node_attrs`` or ``edge_attrs`` is set (was a tuple).
+    .. versionchanged:: 1.5
 
-    .. versionchanged:: 1.5 Argument ``isolates`` returns the nodes of each snapshot without node attributes.
+        Returns an ``EventList`` if ``node_attrs`` or ``edge_attrs`` is set (was a tuple).
+
+    .. versionchanged:: 1.5
+
+        Argument ``isolates`` returns the nodes of each snapshot without node attributes.
 
     :param TemporalGraph TG: Temporal graph object.
     :param delta: Defines which additional parameter :math:`\\delta` should be returned.

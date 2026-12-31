@@ -17,8 +17,6 @@ def is_events_graph(obj: Any) -> bool:
         The :func:`~networkx_temporal.transform.from_events` function for details on
         supported event formats.
 
-    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
-
     :param obj: Object to check.
     """
     events = obj
@@ -43,8 +41,6 @@ def is_events_multigraph(obj: Any) -> bool:
     nodes. If events are 4-tuples, returns ``True`` if there are multiple events between the same
     pair of nodes or if any event has a duration (i.e., a non-zero float value for the last tuple
     element).
-
-    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
 
     :param obj: Object to check.
     """
@@ -110,8 +106,6 @@ def is_static_graph(obj: Any) -> bool:
     `MultiGraph <https://networkx.org/documentation/stable/reference/classes/multigraph.html>`__,
     `MultiDiGraph <https://networkx.org/documentation/stable/reference/classes/multidigraph.html>`__.
 
-    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
-
     :param obj: Object to check.
     """
     return (
@@ -129,13 +123,10 @@ def is_temporal_graph(obj: Any) -> bool:
     :class:`~networkx_temporal.classes.TemporalMultiGraph`,
     :class:`~networkx_temporal.classes.TemporalMultiDiGraph`.
 
-    Returns ``False`` for objects inheriting
-    :class:`~networkx_temporal.classes.TemporalABC`
-    only.
+    .. versionchanged:: 1.5
 
-    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
-
-    .. versionchanged:: 1.5 Returns ``False`` for ``TemporalABC`` subclasses not inheriting ``TemporalGraph``.
+        Returns ``False`` for subclasses inheriting only
+        :class:`~networkx_temporal.classes.TemporalABC`.
 
     :param obj: Object to check.
     """
@@ -150,7 +141,12 @@ def is_unrolled_graph(obj: Any) -> bool:
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of
     the same node at different time steps (e.g., ``'a_0'`` and ``'a_1'``).
 
-    .. versionchanged:: 1.5 Definition moved to the ``utils`` module; the top-level import remains.
+    .. seealso::
+
+        The examples in
+        `Unrolled temporal graphs <../examples/convert.html#unrolled-temporal-graph>`__
+        using :func:`~networkx_temporal.transform.from_unrolled` and
+        :func:`~networkx_temporal.transform.to_unrolled`.
 
     :param obj: Object to check.
     """

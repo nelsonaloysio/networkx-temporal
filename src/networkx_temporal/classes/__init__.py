@@ -1,7 +1,7 @@
 """
 Classes and functions for temporal graph objects.
 
-.. rubric:: Classes - Summary
+.. rubric:: Summary
 
 .. autosummary::
 
@@ -9,28 +9,28 @@ Classes and functions for temporal graph objects.
     TemporalDiGraph
     TemporalMultiGraph
     TemporalMultiDiGraph
-    EventList
     TemporalABC
-
-.. rubric:: Functions - Summary
+    EventList
 
 .. autosummary::
 
     temporal_graph
     empty_graph
+    create_empty_copy
+    from_multigraph
+    to_multigraph
     compose
     compose_all
-    create_empty_copy
-    relabel_nodes
-    set_edge_attributes
-    set_node_attributes
     subgraph
     edge_subgraph
     all_neighbors
-    isolates
     neighbors
-    from_multigraph
-    to_multigraph
+    isolates
+    relabel_nodes
+    set_node_attributes
+    set_edge_attributes
+
+-----
 
 .. rubric:: Classes
 

@@ -33,14 +33,6 @@ def from_unrolled(
     :func:`~networkx_temporal.transform.to_unrolled`, if any, also kept in files (e.g., GraphML).
     The temporal graph returned is a multigraph if ``UTG`` is one, unless ``multigraph`` is set.
 
-    .. note::
-
-        Multigraphs without parallel edges are read from GraphML files as graphs, with edge keys
-        as attribute ``id``, unless ``force_multigraph=True`` is passed to
-        :func:`~networkx_temporal.readwrite.read_graph`; set ``multigraph=True`` here to restore
-        them as multigraphs.
-        GEXF files do not keep graph attributes, so snapshot counts and labels are not restored.
-
     .. rubric:: Example
 
     .. code-block:: python
@@ -79,7 +71,9 @@ def from_unrolled(
 
         As a static graph, unrolled graphs do not preserve graph-level temporal attributes.
 
-    .. versionchanged:: 1.5 Follows ``to_unrolled`` definition (Kim & Anderson, 2012) and ``utg_`` attributes.
+    .. versionchanged:: 1.5
+
+        Follows ``to_unrolled`` definition (Kim & Anderson, 2012) and ``utg_`` attributes.
 
     .. deprecated:: 1.5
 
@@ -259,9 +253,13 @@ def to_unrolled(
         Physical Review E, 85(2). doi: `10.1103/PhysRevE.85.026107
         <https://doi.org/10.1103/PhysRevE.85.026107>`__
 
-    .. versionchanged:: 1.5 Follows the definition of Kim & Anderson (2012); attributes start with ``utg_``.
+    .. versionchanged:: 1.5
 
-    .. versionchanged:: 1.5 Argument ``delta`` accepts the key of an edge-level attribute.
+        Follows the definition of Kim & Anderson (2012); attributes start with ``utg_``.
+
+    .. versionchanged:: 1.5
+
+        Argument ``delta`` accepts the key of an edge-level attribute.
 
     :param TemporalGraph TG: Temporal graph object.
     :param str to: Package name to :func:`~networkx_temporal.classes.TemporalGraph.convert`
@@ -330,7 +328,7 @@ def to_unrolled(
     UTG = TG.new_snapshot()
 
     if any(not isinstance(n, str) for G in TG for n in G):
-        warn("Temporal graph has non-string nodes, which are converted to strings in unrolled "
+        warn("to_unrolled: non-string nodes such as integers are converted to strings in unrolled "
              "graphs, and returned as such by `from_unrolled`.", stacklevel=2)
 
     # Nodes in all snapshots, including isolated ones.

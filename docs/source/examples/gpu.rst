@@ -236,8 +236,8 @@ auxiliary functions to measure and plot the runtimes of an algorithm on each dev
    Graph named 'PubMed' with 19717 nodes and 44324 edges
 
 
-Leiden runtimes
-^^^^^^^^^^^^^^^
+Leiden: backends/runtimes
+^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The Leiden algorithm runs through different implementations, depending on the selected ``backend``:
 
@@ -245,37 +245,47 @@ The Leiden algorithm runs through different implementations, depending on the se
 - ``'leidenalg'``: sequential implementation in C++, for static and temporal graphs (CPU);
 - ``'cugraph'``: parallelized implementation part of the RAPIDS suite, for static graphs (GPU).
 
-Let's compare the runtimes of the Leiden implementations on the PubMed citation graph, with two
-optimization passes. As only undirected graphs are supported among all becks, we first convert it:
+Let's compare the runtimes of the Leiden backends on a small citation graph from PubMed, in
+temporal and static formats, and with an unset number of iterations (until :math:`Q` or
+:math:`Q_MS` no longer improves).
 
 .. code-block:: python
 
-   >>> repeat, opts = 1, {"n_iterations": -1}
+   >>> import numpy as np
    >>>
-   >>> leiden_qms = {
-   ...     "networkx_temporal": {
-   ...         "CPU": dict(device="cpu", **opts),
-   ...         "GPU": dict(device="gpu", **opts)
-   ...     },
-   ...     "leidenalg": {"CPU": dict(backend="leidenalg", **opts)},
+   >>> graphs = {"Static ($Q$)": G, "Temporal ($Q_{MS}$)": TG}
+   >>> skip = {("Temporal ($Q_{MS}$)", "cugraph (GPU)")}
+   >>>
+   >>> runtimes = {
+   ...    title: {
+   ...       name: np.min(measure_runtimes(
+   ...           tx.leiden_communities,
+   ...           graphs[title],
+   ...           {device: kwargs},
+   ...           repeat=1
+   ...       )[device])
+   ...       for name, (device, kwargs, _) in backends.items()
+   ...       if (title, name) not in skip
+   ...    }
+   ...    for title in reversed(graphs)
    ... }
-   >>> leiden_q = leiden_qms.copy()
-   >>> leiden_q.update({
-   ...     "cugraph": {"GPU": dict(backend="cugraph", device="gpu")}
-   ... })
    >>>
-   >>> fig, axs = plt.subplots(figsize=(8, 3), ncols=2, layout="constrained")
+   >>> fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
+   >>> width = 0.2
+   >>> for i, title in enumerate(graphs):
+   ...    present = [name for name in backends if name in runtimes[title]]
+   ...    for j, name in enumerate(present):
+   ...       x = i + (j - (len(present) - 1) / 2) * width
+   ...       bar = ax.bar(x, runtimes[title][name], width, color=backends[name][2],
+   ...                      label=name if i == 0 else None)
+   ...       ax.bar_label(bar, fmt="%.3g s", padding=2, fontsize=8)
    >>>
-   >>> runtimes = {}
-   >>> for ax, graph, backends, title in (
-   ...     (axs[0], TG, leiden_qms, "Temporal modularity ($Q_{MS}$)"),
-   ...     (axs[1], G, leiden_q, "Static modularity ($Q$)"),
-   ... ):
-   ...     runtimes[title] = {
-   ...         name: measure_runtimes(tx.leiden_communities, graph, runs, repeat=repeat)
-   ...         for name, runs in backends.items()
-   ...     }
-   ...     plot_runtimes(ax, runtimes[title], title, legend=ax is axs[-1])
+   >>> ax.set_xticks(range(len(graphs)), graphs)
+   >>> ax.set_ylabel("Lowest Runtime (s)")
+   >>> ax.margins(y=0.15)
+   >>> ax.grid(linestyle=":", alpha=0.6)
+   >>> ax.set_axisbelow(True)
+   >>> ax.legend(frameon=False)
 
 .. image:: ../../assets/figure/notebook/networkx-temporal-05-gpu_2.png
    :align: center
@@ -431,7 +441,7 @@ a faster but less accurate alternative to the task.
 
 .. seealso::
 
-   The `Supra-graph clustering <community.html#supra-graph-clustering>`__ examples for details
+   The `Supra-graph clustering <community.html#clustering-supra-graphs>`__ example for details
    on the effects of inter-slice coupling strength.
 
 

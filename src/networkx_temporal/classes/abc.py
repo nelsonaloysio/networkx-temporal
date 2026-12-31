@@ -157,7 +157,7 @@ class TemporalABC(metaclass=ABCMeta):
     def __getitem__(self, t):
         """ Returns snapshot from a given interval.
 
-        .. versionchanged:: 1.5 Raises ``KeyError`` for a missing entry in label index.
+        Raises ``KeyError`` for a missing entry in label index.
         """
         # Positional slice of snapshots, keeping their index labels if set.
         if isinstance(t, slice):
@@ -201,7 +201,9 @@ class TemporalABC(metaclass=ABCMeta):
     def __setitem__(self, t: Any, G: StaticGraph) -> None:
         """ Sets snapshot for a given interval.
 
-        .. versionchanged:: 1.5 Validates ``G`` as a graph; raises ``TypeError`` otherwise.
+        .. versionchanged:: 1.5
+
+        Validates ``G`` as a graph; raises ``TypeError`` otherwise.
         """
         if not _is_int(t) and not isinstance(t, str):
             raise TypeError(f"Argument `t` must be an integer or string, received: {type(t)}.")
@@ -294,7 +296,9 @@ class TemporalABC(metaclass=ABCMeta):
         :setter: Sets index of temporal graph snapshots. Labels must be unique strings, as
             integers index positions; unlabeled snapshots are ``None`` or their position.
 
-        .. versionchanged:: 1.5 Labels must be unique strings, optional per snapshot; integers are positions.
+        .. versionchanged:: 1.5
+
+        Labels must be unique strings, optional per snapshot; integers are positions.
         """
         labels = self.__dict__.get("_index")
         if labels is None:
@@ -456,7 +460,9 @@ class TemporalABC(metaclass=ABCMeta):
     ) -> list:
         """ Returns index of all snapshots in which an edge is present.
 
-        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
+        .. versionchanged:: 1.5
+
+        Argument ``interval`` accepts a position or an index label.
 
         :param edge: Edge to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -470,7 +476,9 @@ class TemporalABC(metaclass=ABCMeta):
     ) -> list:
         """ Returns index of all snapshots in which a node is present.
 
-        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
+        .. versionchanged:: 1.5
+
+        Argument ``interval`` accepts a position or an index label.
 
         :param node: Node to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -532,7 +540,9 @@ class TemporalABC(metaclass=ABCMeta):
     ) -> list:
         """ Returns index of all occurrences of a given snapshot.
 
-        .. versionchanged:: 1.5 Argument ``interval`` accepts a position or an index label.
+        .. versionchanged:: 1.5
+
+        Argument ``interval`` accepts a position or an index label.
 
         :param snapshot: Snapshot (NetworkX graph) to look for.
         :param interval: Snapshots to consider: a position or index label, a ``range``, or a
@@ -640,7 +650,9 @@ class TemporalABC(metaclass=ABCMeta):
     def items(self) -> ItemsView:
         """ Returns a view of snapshot name and graph pairs.
 
-        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
+        .. versionchanged:: 1.5
+
+        Returns a dictionary view (was a tuple).
 
         :note: Returns pairs of :func:`~networkx_temporal.classes.TemporalGraph.index` and
             :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
@@ -650,7 +662,9 @@ class TemporalABC(metaclass=ABCMeta):
     def keys(self) -> KeysView:
         """ Returns a view of snapshot index.
 
-        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
+        .. versionchanged:: 1.5
+
+        Returns a dictionary view (was a tuple).
 
         :note: Alias to :func:`~networkx_temporal.classes.TemporalGraph.index`.
         """
@@ -672,7 +686,9 @@ class TemporalABC(metaclass=ABCMeta):
     def values(self) -> ValuesView:
         """ Returns a view of snapshot graphs.
 
-        .. versionchanged:: 1.5 Returns a dictionary view (was a tuple).
+        .. versionchanged:: 1.5
+
+        Returns a dictionary view (was a tuple).
 
         :note: Alias to :attr:`~networkx_temporal.classes.TemporalGraph.graphs`.
         """

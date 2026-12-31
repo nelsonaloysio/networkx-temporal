@@ -161,6 +161,8 @@ def dynamic_stochastic_block_model(
 
     .. versionchanged:: 1.5
 
+
+
         - Bernoulli sampling yields simple graphs, with self-loops :math:`lambda_ii/2` if undirected.
         - Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``, including snapshots
           ``t > 0`` of a sequence versus ``seed=n+t``.

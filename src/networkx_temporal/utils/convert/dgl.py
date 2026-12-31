@@ -7,7 +7,9 @@ from ...typing import StaticGraph, TemporalGraph
 def to_dgl(graph: Union[StaticGraph, TemporalGraph], *args, **kwargs):
     """ Convert from NetworkX to `Deep Graph Library <https://www.dgl.ai/>`__.
 
-    .. versionchanged:: 1.5 Accepts a static or temporal graph object as input, not a list of graphs.
+    .. versionchanged:: 1.5
+
+        Accepts a static or temporal graph object as input, not a list of graphs.
 
     :param object graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX
         graph object.

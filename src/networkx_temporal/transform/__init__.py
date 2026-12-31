@@ -1,5 +1,5 @@
 """
-Transform data between different temporal graph representations.
+Transformation functions for snapshot/event/unrolled/static data representations.
 
 .. rubric:: Summary
 
@@ -13,6 +13,8 @@ Transform data between different temporal graph representations.
     to_snapshots
     to_static
     to_unrolled
+
+-----
 
 .. rubric:: Functions
 """
