@@ -77,6 +77,7 @@
 
 ### Fixed
 - Calling `__dict__` on a temporal graph instance: fixed signatures of inherited graph methods.
+- Copying a graph (e.g., with `copy` or `subgraph`) preserves graph-level attributes of the parent.
 - Function `centralization` silently returning the unnormalized sum if `scalar` is zero; now raises
   `ZeroDivisionError` (and `ValueError` if negative).
 - Function `community_matrix_from_vector` overwriting rows given multiple vectors, now stacked.

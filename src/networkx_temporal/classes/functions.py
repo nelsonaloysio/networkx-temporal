@@ -465,6 +465,8 @@ def _copy(
     """ Returns a temporal graph of class ``cls``.
     """
     TG = (cls or self.__class__)(t=0)
+    for key, value in self.__dict__.items():
+        TG.__dict__.setdefault(key, value)
     TG.graphs = graphs
     TG._graph = self.graph.copy()
     TG.index = self.index
