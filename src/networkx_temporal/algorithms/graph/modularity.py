@@ -206,16 +206,16 @@ def modularity_multislice(
         intra += q * m
         total += m
 
-    # Inter-slice terms: couplings between copies of each node in consecutive snapshots,
-    # counted in both directions (s -> s+1 and s+1 -> s), as in the symmetric supra-adjacency.
+    # Inter-slice node couplings in consecutive snapshots,
+    # counted once if directed (s -> s+1) or twice if undirected.
     couplings, coupled = 0, 0
     for t in range(len(TG) - 1):
         for node in set(TG[t]) & set(TG[t + 1]):
             couplings += 1
             coupled += labels[t][node] == labels[t + 1][node]
 
-    two_mu = total + 2 * interslice_weight * couplings
-    return (intra + 2 * interslice_weight * coupled) / two_mu
+    omega = interslice_weight * (1 if TG.is_directed() else 2)
+    return (intra + omega * coupled) / (total + omega * couplings)
 
 
 def modularity_spectral(

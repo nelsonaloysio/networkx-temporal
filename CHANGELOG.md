@@ -97,6 +97,7 @@
   consider edge weights in static graphs if `backend='leidenalg'`; accepts `weight` parameter.
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
+- Function `modularity_multislice`: couplings counted once in directed graphs, as their edges.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
 - Function `temporal_split`: Training cutoff for static graphs, list and non-integer timestamps.
 - Function `to_snap` failing for non-string nodes and node attributes.
