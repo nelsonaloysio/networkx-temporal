@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from ..classes import EventList
 
 _DELTA = {"int": int, "float": float}
+# Temporary edge attribute to slice events by time in `from_events`.
+_TIME = "_from_events_time"
 
 
 def from_events(
@@ -45,9 +47,11 @@ def from_events(
         <../examples/convert.html#graph-representations>`__
         page for details and examples.
 
+
     .. versionchanged:: 1.5
 
-        ``node_attrs`` must be ``{t: {node: attrs}}``; other formats raise ``TypeError``.
+        - Times are kept as labels of the temporal graph index, and not set as an edge attribute.
+        - The ``node_attrs`` parameter expects a mapping in the format ``{t: {node: attrs}}``.
 
     :param events: List of 3-tuple or 4-tuple edge-level events, or an array with one row each.
         If a :class:`~networkx_temporal.classes.EventList`, as returned by
@@ -69,7 +73,7 @@ def from_events(
 
         Times and nodes must have the same type as in events. Attributes are either
         dictionaries or single values, the latter set as ``node_attr``. Times without any edges
-        have no snapshot, so their attributes are skipped with a warning.
+        have no snapshot, so their attributes are skipped without a warning.
         See :func:`~networkx_temporal.transform.to_events` for an example of saving events and
         attributes to disk.
     :param edge_attrs: Edge attributes to add to the temporal graph, either in columns
@@ -117,13 +121,12 @@ def from_events(
 
     # (u, v, t)
     if len(events[0]) == 3:
-        G.add_edges_from((u, v, {**data, "time": t}) for (u, v, t), data in zip(events, edge_data))
+        G.add_edges_from((u, v, {**data, _TIME: t}) for (u, v, t), data in zip(events, edge_data))
         times.update(e[2] for e in events)
 
     # (u, v, t, e), where e is an integer in (-1, 1)
     elif len(events[0]) == 4 and _is_int(events[0][-1]):
-        # Trailing snapshots without changes have no events, but may have node attributes.
-        t_max = 1 + max([*(e[2] for e in events), *(node_attrs or ())])
+        t_max = 1 + max(e[2] for e in events)
         # Time ranges [start, stop) with endpoints and attributes; a deletion ends the latest
         # range still open between the same nodes, so parallel edges are ended one at a time.
         ranges, open_ranges = [], {}
@@ -141,7 +144,7 @@ def from_events(
             else:
                 raise ValueError(f"Expected edge events to be either 1 or -1, received: {e}.")
         G.add_edges_from(
-            (u, v, {**data, "time": t}) for u, v, start, stop, data in ranges
+            (u, v, {**data, _TIME: t}) for u, v, start, stop, data in ranges
             for t in range(start, stop)
         )
         times.update(t for _, _, start, stop, _ in ranges for t in range(start, stop))
@@ -150,14 +153,14 @@ def from_events(
     elif len(events[0]) == 4 and _is_float(events[0][-1]):
         spans = [(u, v, range(t, t + 1 + int(delta))) for u, v, t, delta in events]
         G.add_edges_from(
-            (u, v, {**data, "time": t}) for (u, v, span), data in zip(spans, edge_data)
+            (u, v, {**data, _TIME: t}) for (u, v, span), data in zip(spans, edge_data)
             for t in span
         )
         times.update(t for _, _, span in spans for t in span)
 
     TG = temporal_graph(directed=directed)
     TG.add_snapshot(G)
-    TG = TG.slice(attr="time", as_view=as_view)
+    TG = TG.slice(attr=_TIME, as_view=as_view)
 
     if multigraph is False:
         # Check for duplicate edges before converting from multigraph to avoid data loss.
@@ -190,6 +193,11 @@ def from_events(
             H.add_nodes_from(node_attr)  # Isolates.
             nx.set_node_attributes(H, node_attr, attr_name)
 
+    # Times are kept as index labels only; views share edge data, hence `pop` without `del`.
+    for G in TG:
+        for *_, data in G.edges(data=True):
+            data.pop(_TIME, None)
+
     return TG
 
 
@@ -214,9 +222,10 @@ def to_events(
     edge_attrs: Optional[Union[str, list, bool]] = None,
     isolates: bool = False,
 ) -> Union[list, "EventList"]:
-    """ Returns a :class:`~networkx_temporal.classes.EventList` list.
-    Stores events as 3-tuples or 4-tuples of elements, ``node_attrs``, and ``edge_attrs`` if
-    either is set. Returned object can be iterated over or made into a ``list``.
+    """ Returns an :class:`~networkx_temporal.classes.EventList` list.
+    Stores events as a ``list`` of 3-tuple or 4-tuple elements,
+    with optional ``node_attrs`` and ``edge_attrs``
+    accessible from the same returned object.
 
     - **3-tuples** (:math:`u, v, t`), where elements are the source node, target node, and time
       attribute;
@@ -225,14 +234,11 @@ def to_events(
       integer for edge addition (``1``) or deletion (``-1``) event, or a float defining the
       duration of the interaction (zero for a single snapshot).
 
-    Set ``isolates=True`` (or ``node_attrs``) to return the nodes of each snapshot, including
-    attributes.
-
     .. rubric:: Example
 
-    Events and their attributes can be saved to disk as JSON, along with the graph type, and
+    Events and attributes can be saved to disk as JSON, along with the graph type, and
     read back with :func:`~networkx_temporal.transform.from_events`. Node attributes are
-    saved once per snapshot, isolates included:
+    saved once per snapshot including isolates:
 
     .. code-block:: python
 
@@ -258,13 +264,15 @@ def to_events(
     Node attributes are saved as ``[t, columns]`` pairs rather than as a dictionary, as JSON keys
     are always strings. Nodes and attribute values must be valid JSON types in this example.
 
+    .. seealso::
+
+        The `Convert and transform → Event-based temporal graph <../examples/convert.html#event-based-temporal graph>`__
+        section for more examples.
+
     .. versionchanged:: 1.5
 
-        Returns an ``EventList`` if ``node_attrs`` or ``edge_attrs`` is set (was a tuple).
-
-    .. versionchanged:: 1.5
-
-        Argument ``isolates`` returns the nodes of each snapshot without node attributes.
+        Returns an :class:`~networkx_temporal.classes.EventList` with optional ``node_attrs``
+        and ``edge_attrs``.
 
     :param TemporalGraph TG: Temporal graph object.
     :param delta: Defines which additional parameter :math:`\\delta` should be returned.

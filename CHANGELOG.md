@@ -52,6 +52,7 @@
 - Utility function `map_to_offsets` to return a list of values re-indexed by temporal node offsets.
 
 ### Changed
+- Function `from_events` keeps times as index labels only, without a `time` edge attribute.
 - Argument `delta` from `to_unrolled` accepts edge-level attribute keys.
 - Argument `isolates` of `to_events` returns the nodes of each snapshot without node attributes.
 - Automatic device selection based on `NX_GPU_AUTOCONFIG` for adjacency matrix transformations.
