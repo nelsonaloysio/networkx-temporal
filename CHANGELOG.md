@@ -61,6 +61,7 @@
 - Function `draw_networkx` warns when both `pos` and `layout` are defined; `layout` is ignored.
 - Function `generate_degree_vector` accepts a size of zero (returns `[]`), checks `alpha > 1`.
 - Function `is_frozen{_graph}` no longer raises exception if input is not a static/temporal graph.
+- Function `temporal_split`: stricter split limits; raises on invalid input or missing `attr`.
 - Functions `{dynamic_,}stochastic_block_model` with `as_events=True` return `EventList`.
 - Functions `is_{events,frozen,static,temporal,unrolled}...`: definitions moved to `utils` module.
 - Methods `index_{node,edge,snapshot}` accept a position or index label as `interval`.
@@ -96,6 +97,7 @@
 - Function `modularity`: `spectral=True` failing for temporal graphs.
 - Function `modularity_multislice`: couplings and normalization matching Mucha et al. definition.
 - Function `modularity_spectral`: self-loops, soft-assignment normalization, and trace computation.
+- Function `temporal_split`: Training cutoff for static graphs, list and non-integer timestamps.
 - Function `to_snap` failing for non-string nodes and node attributes.
 - Function `to_supra_adjacency_matrix`: storing explicit zeros for directed inter-slice couplings.
 - Function `to_unrolled` losing self-loops in simple graphs.

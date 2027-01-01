@@ -632,55 +632,65 @@ def temporal_node_matrix(
     warn("Function `temporal_node_matrix` is deprecated in favor of `temporal_node_similarity` "
          "and will be removed in a future release.", DeprecationWarning, stacklevel=2)
     return temporal_node_similarity(TG, method=method, na_diag=na_diag)
-
-
 def temporal_split(
     graph: Union[StaticGraph, TemporalGraph, List[int]],
     train_split: float,
     val_split: Optional[float] = None,
     attr: Optional[str] = None,
-) -> tuple:
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Create a temporal split for training, validation, and test sets.
-    Sets are disjoint time intervals (i.e., unique time steps for each split) and the remaining
-    edges after allocating training and validation splits are assigned to the test split.
+    Split edges into training, validation, and test sets by time.
 
-    Accepts a list of timestamps corresponding to each edge in the temporal graph
-    or a temporal graph object and an optional edge `attr` to consider as timestamps.
+    Each set covers a disjoint time interval: edges sharing a timestamp are always
+    assigned to the same set. Training and validation take as many of the earliest
+    time steps as fit within their proportions (never exceeding them), and all
+    remaining edges go to the test set. Sets may be empty.
 
-    Returns ``(train_mask, val_mask, test_mask)`` where each mask is a boolean
-    array indicating which edges belong to the respective split.
+    Returns ``(train_mask, val_mask, test_mask)``, each a boolean array over the edges, in the
+    order of elementes returned by ``graph.edges()``, for each snapshot in the sequence ``graph``.
 
-    :param graph: A :class:`~networkx_temporal.classes.TemporalGraph` or static NetworkX graph
-        object, or a list of timestamps corresponding to each edge in the temporal graph.
-    :param train_split: Proportion of training edges.
-    :param val_split: Proportion of validation edges.
-    :param attr: Edge attribute to consider as timestamps. If ``None``, uses the edge order
-        in the temporal graph as timestamps.
+    :param graph: A :class:`~networkx_temporal.classes.TemporalGraph`, a static NetworkX
+        graph, or a sequence with one timestamp per edge.
+    :param train_split: Maximum proportion of training edges.
+    :param val_split: Maximum proportion of validation edges. Default is ``0``.
+    :param attr: Edge attribute to consider as timestamps. Required for static graphs and
+        not accepted for sequences. If unset, considers snapshot index as timestamp.
     """
-    if is_static_graph(graph):
-        if attr is not None:
-            raise ValueError("Argument `attr` must be `None` when input is a static graph.")
-        timestamps = [
-            d.get(attr, None) for _, _, d in graph.edges(data=True)]
+    val_split = val_split or 0.0
+    if not (0 <= train_split <= 1 and 0 <= val_split <= 1):
+        raise ValueError("Split proportions must be in the [0, 1] interval.")
+    if train_split + val_split > 1 + 1e-9:
+        raise ValueError("`train_split + val_split` must not exceed 1.")
 
     if is_temporal_graph(graph):
         timestamps = [
-            d.get(attr, t) for t, G in enumerate(graph) for _, _, d in G.edges(data=True)]
+            t if attr is None else d[attr]
+            for t, G in enumerate(graph) for *_, d in G.edges(data=True)]
+    elif is_static_graph(graph):
+        if attr is None:
+            raise ValueError("Argument `attr` is required when input is a static graph.")
+        timestamps = [d[attr] for *_, d in graph.edges(data=True)]
+    else:
+        if attr is not None:
+            raise ValueError("Argument `attr` must be `None` when input is a sequence.")
+        timestamps = graph
 
-    time = np.array(timestamps)
+    time = np.asarray(timestamps)
+    if time.ndim != 1 or time.size == 0:
+        raise ValueError("Expected a non-empty, one-dimensional set of edge timestamps.")
 
-    for train_time in np.unique(time, return_index=True)[1][::-1]:
-        train_mask = time <= train_time
-        if train_mask.sum()/len(time) <= train_split:
-            break
+    # `step` maps each edge to the rank of its timestamp among the unique ones.
+    _, step, counts = np.unique(time, return_inverse=True, return_counts=True)
+    cum = np.cumsum(counts)
 
-    for val_time in range(train_time, time.max()+1)[::-1]:
-        val_mask = (time > train_time) & (time <= val_time)
-        if val_mask.sum()/len(time) <= (val_split or 0):
-            break
+    # Number of time steps in training, then in training plus validation.
+    train_end = np.searchsorted(cum / time.size, train_split, side="right")
+    train_size = cum[train_end - 1] if train_end else 0
+    val_end = np.searchsorted((cum - train_size) / time.size, val_split, side="right")
 
-    test_mask = ~(train_mask|val_mask)
+    train_mask = step < train_end
+    val_mask = (step >= train_end) & (step < val_end)
+    test_mask = step >= val_end
     return train_mask, val_mask, test_mask
 
 
