@@ -73,7 +73,7 @@ def from_unrolled(
 
     .. versionchanged:: 1.5
 
-        Follows ``to_unrolled`` definition (Kim & Anderson, 2012) and ``utg_`` attributes.
+        Internal attributes renamed starting with the prefix ``utg_``.
 
     .. deprecated:: 1.5
 
@@ -123,9 +123,7 @@ def from_unrolled(
     for node, data in UTG.nodes(data=True):
         n, t = split(node)
         if not legacy and not data.get("utg_copy", False):
-            temporal_nodes.setdefault(t, []).append(
-                (n, {k: v for k, v in data.items() if k not in ("utg_copy", "utg_node_index")})
-            )
+            temporal_nodes.setdefault(t, []).append((n, _own_attrs(data)))
 
     # Use `keys` argument if graph is a multigraph, to preserve edge keys in the mapping.
     edge_kwargs = {"data": True, **({"keys": True} if UTG.is_multigraph() else {})}
@@ -151,6 +149,17 @@ def from_unrolled(
         # Map edges to original time steps and node labels, keeping edge keys and data.
         mapped = (u, v, *edge[2:]) if keep_keys else (u, v, edge[-1])
         temporal_edges.setdefault(t, []).append(mapped)
+
+    # Nodes in edges without a copy at their time step take the attributes of the next one.
+    if not legacy:
+        horizon = 1 + max((split(node)[1] for node in UTG), default=-1)
+        for t, edges in temporal_edges.items():
+            found = {n for n, _ in temporal_nodes.get(t, ())}
+            for n in {n for edge in edges for n in edge[:2]} - found:
+                later = next(
+                    (f"{n}_{s}" for s in range(t+1, horizon) if UTG.has_node(f"{n}_{s}")), None)
+                if later is not None:
+                    temporal_nodes.setdefault(t, []).append((n, _own_attrs(UTG.nodes[later])))
 
     # Number of snapshots and index labels (JSON) stored by `to_unrolled`, if any.
     index = UTG.graph.get("utg_index")
@@ -196,20 +205,20 @@ def to_unrolled(
     node_index: Optional[list] = None,
     node_attrs: Optional[Union[str, list, bool]] = None,
     edge_attrs: Optional[Union[str, list, bool]] = None,
-    method: Literal["time_ordered", "edges"] = "time_ordered",
+    method: Literal["edges", "time_ordered"] = "edges",
 ) -> StaticGraph:
     """ Returns an unrolled temporal graph.
 
     An unrolled temporal graph is a single graph containing all nodes and edges in all
     snapshots, plus time-adjacent node copies and edge couplings which connect these copies.
-    To restrict node additions to edge-based, linking :math:`u_{t}` and :math:`v_{t+\\delta}`
-    (with one undirected edge), set ``method='edges'``.
+    By default, only nodes linked by edges are added, linking :math:`u_{t}` and
+    :math:`v_{t+\\delta}`, with one edge if undirected. Set ``method='time_ordered'`` to add all
+    nodes, as in [1]_.
 
     If ``delta`` is set, edges are added between temporal nodes in sequential time steps,
-    :math:`(u_{t}, v_{t+\\delta})`, and also :math:`(v_{t}, u_{t+\\delta})` if undirected,
-    resulting in time series representations of temporal networks. Nodes in each snapshot have
-    a temporal copy at its time step, For instance, ``delta=1`` and ``node_copies='all'`` return
-    the time-ordered graph [1]_ of a directed temporal graph (see example).
+    resulting in time series representations of temporal networks. For instance, ``delta=1``,
+    ``node_copies='all'``, and ``method='time_ordered'`` return the time-ordered graph [1]_, where
+    undirected edges are also linked both ways, as :math:`(v_{t}, u_{t+\\delta})`.
 
     Attributes set by this function start with ``utg_``: ``utg_coupling`` on inter-slice edges,
     ``utg_copy`` on node copies, and ``utg_node_index``; besides graph attributes ``utg_delta``,
@@ -233,7 +242,8 @@ def to_unrolled(
         >>> TG[1].add_edges_from([("A", "D"), ("B", "D")])
         >>> TG[2].add_edges_from([("B", "D"), ("C", "D")])
         >>>
-        >>> UTG = TG.to_directed().to_unrolled(delta=1, node_copies="all")
+        >>> UTG = TG.to_directed().to_unrolled(
+        >>>     delta=1, node_copies="all", method="time_ordered")
         >>> print(UTG)
 
         DiGraph named 'UnrolledDiGraph' with 16 nodes and 22 edges
@@ -254,7 +264,8 @@ def to_unrolled(
 
     .. versionchanged:: 1.5
 
-        Time-ordered graphs Kim & Anderson (2012); attributes renamed.
+        Argument ``method``, including time-ordered graphs (Kim & Anderson, 2012);
+        attributes renamed.
 
     :param TemporalGraph TG: Temporal graph object.
     :param str to: Package name to :func:`~networkx_temporal.classes.TemporalGraph.convert`
@@ -281,12 +292,13 @@ def to_unrolled(
     :param method: Nodes and edges added from snapshots, before any ``node_copies``.
 
         - ``'time_ordered'``: add all nodes at the time step of their snapshots, and link
-          undirected edges both ways if ``delta`` is set, as in [1]_. Default.
+          undirected edges both ways if ``delta`` is set, as in [1]_.
 
-        - ``'edges'``: add only nodes linked by edges, and link undirected edges once.
+        - ``'edges'``: add only nodes linked by edges, and link undirected edges once. Default.
           Isolated nodes are not added, so they are not restored by
-          :func:`~networkx_temporal.transform.from_unrolled`, and neither are attributes of nodes
-          without a copy at the time step of their snapshots.
+          :func:`~networkx_temporal.transform.from_unrolled`. Attributes of nodes without a copy
+          at the time step of their snapshots are kept on their next copy, if it is not in a
+          snapshot itself, whose attributes are then used for both.
 
     :note: Available both as a function and as a method from
         :class:`~networkx_temporal.classes.TemporalGraph` objects.
@@ -386,6 +398,17 @@ def to_unrolled(
                         UTG.add_edge(f"{node}_{t}", f"{node}_{j}", utg_coupling=True)
                     break
 
+    # Nodes linked by edges without a copy at their time step keep their data on the next one.
+    if method == "edges" and node_attrs:
+        for t in T:
+            for n, data in TG[t].nodes(data=True):
+                if UTG.has_node(f"{n}_{t}") or not TG[t].degree(n):
+                    continue
+                later = next(
+                    (f"{n}_{s}" for s in range(t+1, horizon) if UTG.has_node(f"{n}_{s}")), None)
+                if later is not None and later not in nodes:
+                    UTG.nodes[later].update(_select(data, node_attrs))
+
     # Selected node data, and nodes not in snapshots (copies, or targets of edges with `delta`).
     nx.set_node_attributes(UTG, nodes)
     nx.set_node_attributes(UTG, {node: True for node in UTG if node not in nodes}, "utg_copy")
@@ -417,6 +440,12 @@ def to_unrolled(
         return convert(UTG, to)
 
     return UTG
+
+
+def _own_attrs(data: dict) -> dict:
+    """ Returns node attributes in ``data``, without those set by :func:`to_unrolled`.
+    """
+    return {k: v for k, v in data.items() if k not in ("utg_copy", "utg_node_index")}
 
 
 def _attr_keys(attrs: Optional[Union[str, list, bool]], name: str) -> Union[bool, tuple]:

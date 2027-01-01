@@ -401,12 +401,13 @@ colored in green:
 
 |
 
-By default, all nodes are added at the time step of their snapshots, as in [1]_. To add only
-the nodes linked by edges (as in 1.4.5), :math:`u_t` and :math:`v_{t+\delta}`, pass ``method='edges'``:
+By default, only the nodes linked by edges are added, :math:`u_t` and :math:`v_{t+\delta}`.
+To add nodes at origin event times as in [1]_, pass ``method='time_ordered'``.
+Note that the resulting graph is the same unles :math:`\delta > 0`.
 
 .. code-block:: python
 
-   >>> UTG_delta_ = TG.to_unrolled(method="edges", delta=1)
+   >>> UTG_delta_ = TG.to_unrolled(method="time_ordered", delta=1)
    >>>
    >>> node_color = [
    ...     "#333" if UTG.has_node(n) else "tab:blue" for n in UTG_delta_.nodes()]
@@ -414,7 +415,7 @@ the nodes linked by edges (as in 1.4.5), :math:`u_t` and :math:`v_{t+\delta}`, p
    >>> draw_unrolled(UTG_delta_,
    ...               node_color=node_color,
    ...               connectionstyle="arc3,rad=0.1",
-   ...               title="Unrolled Temporal Graph (method='edges', $\\delta=1$)")
+   ...               title="Unrolled Temporal Graph (method='time_ordered', $\\delta=1$)")
 
 .. image:: ../../assets/figure/notebook/networkx-temporal-02-convert_3.png
    :align: center

@@ -33,12 +33,11 @@
 - Trying to get from a missing label/index raises `KeyError`; `TG[t] = G` validates `G` as a graph.
 - Methods `keys`, `values`, and `items` return dictionary views (were tuples).
 - Module `convert` functions accept either a static or temporal graph object as input (not lists).
-- Unrolled graph follows paper definition from Kim & Anderson (2012); unrolled graph attributes
-  use `utg_` (e.g., `utg_coupling, utg_delta`) to avoid overwriting existing metadata.
+- Unrolled graph attributes use `utg_` (e.g., `utg_coupling, utg_delta`) to avoid data overwrite.
 
 ### Added
-- Argument `method` in `to_unrolled`; defaults to `'time_ordered'` (Kim & Anderson, 2012).
 - Argument `multigraph` in `from_unrolled`; defaults to the type of the unrolled graph.
+- Argument `method` in `to_unrolled`; default `'edges'`, added `'time_ordered'` alternative.
 - Argument `name` to `add_snapshot`; label-based index support to `pop`.
 - Argument `name` to `read_graph` to set the graph name; `False` disables the file name.
 - Arguments `node_attrs` and `edge_attrs` in `to_unrolled` to select attributes to keep.
