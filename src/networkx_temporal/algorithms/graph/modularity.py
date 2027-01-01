@@ -35,28 +35,28 @@ def modularity(
     .. math::
 
         Q =
-        \\frac{1}{2m} \\sum_{(i,j) \\in V^2}
-        \\left[ A_{ij} - \\gamma \\frac{d_i^{out} \\, d_j^{in}}{2m} \\right]
+        \\frac{1}{m} \\sum_{(i,j) \\in V^2}
+        \\left[ A_{ij} - \\gamma \\frac{d_i^{out} \\, d_j^{in}}{M} \\right]
         \\delta(c_i, c_j),
 
     where
-    :math:`m` is the number of edges in the graph,
+    :math:`m` is the number of edges in the graph (:math:`2m` if undirected),
     :math:`(i,j) \\in V^2` are node pairs,
     :math:`\\mathbf{A}` is the adjacency matrix,
     :math:`d` are node in/out-degrees,
     :math:`c` are their communities,
     and :math:`\\gamma = 1` (default) is the resolution parameter [6]_,
-    where smaller values favor larger communities, including negative values.
+    where smaller values favor larger communities (including :math:`\gamma < 0`).
 
     This can be reduced to a summation over communities, which is more efficient to compute:
 
     .. math::
 
         Q = \\sum_{c \\in C} \\left[ \\frac{L_c}{m} - \\gamma
-        \\left( \\frac{d_c}{2m} \\right)^2 \\right],
+        \\frac{d_c^{out} \\, d_c^{in}}{m} \\right],
 
-    where :math:`L_c` is the number of within-community edges
-    :math:`d_c` is the sum of degrees of nodes in community :math:`c`,
+    where :math:`L_c` is total within-community edges,
+    :math:`d_c` is the sum of node in/out-degrees within community :math:`c`,
     :math:`C` is the set of communities,
     and :math:`\\gamma` is the resolution parameter.
     If ``spectral=True``, modularity is computed using
@@ -144,7 +144,7 @@ def modularity_multislice(
         \\sum_{i,j,s,r}
         \\left[
             \\left(
-                A_{ij}^{(s)} - \\gamma \\frac{k_i^{(s)} k_j^{(s)}}{2m^{(s)}}
+                A_{ij}^{(s)} - \\gamma \\frac{k_i^{out,(s)} \\, k_j^{in,(s)}}{m^{(s)}}
             \\right)
             \\delta_{sr}
             + \\delta_{ij}\\,\\omega_{j}^{(sr)}
@@ -155,23 +155,34 @@ def modularity_multislice(
     :math:`s, r` are graph snapshot indices (slices/layers),
     :math:`i, j` are nodes,
     :math:`\\mathbf{A}^{(s)}` is the adjacency matrix of snapshot :math:`s`,
-    :math:`k_i^{(s)}` the (weighted) degree of node :math:`i` in snapshot :math:`s`,
-    :math:`m^{(s)}` the total edge weight in snapshot :math:`s`,
+    :math:`k_i^{out,(s)}` and :math:`k_i^{in,(s)}` the (weighted) out- and in-degrees of node
+    :math:`i` in snapshot :math:`s` (both equal to its degree :math:`k_i^{(s)}` if undirected),
     :math:`c_i^{(s)}` the community of node :math:`i` in snapshot :math:`s`,
     and :math:`\\delta` the Kronecker delta.
     Additional terms :math:`\\gamma = 1` and :math:`\\omega = 1` (defaults) are
     the community resolution and the interlayer edge weight.
+    The normalization term
+    :math:`2\\mu = \\sum_{j,r} \\left( k_j^{out,(r)} + \\sum_s \\omega_j^{(sr)} \\right)`
+    is the sum of all intra- and inter-layer edge weights in this matrix, i.e.,
+    a :func:`~networkx_temporal.utils.to_supra_adjacency_matrix` with
+    ``interslice_couple='shared'`` and
+    ``interslice_directed=TG.is_directed()`` built from ``TG``.
 
-    Couplings :math:`\\omega_{j}^{(sr)} = \\omega` connect copies of node :math:`j` in
-    consecutive snapshots :math:`(r = s \\pm 1)`,
-    as in :func:`~networkx_temporal.utils.to_supra_adjacency_matrix` with
-    ``interslice_couple='shared'``. The normalization term
-    :math:`2\\mu = \\sum_{j,r} \\left( k_j^{(r)} + \\sum_s \\omega_j^{(sr)} \\right)`
-    is the sum of all intra- and inter-layer edge weights in this matrix.
+    .. note::
+
+        Couplings :math:`\\omega_{j}^{(sr)} = \\omega` connect copies of node :math:`j` in
+        sequential snapshots :math:`s` and :math:`r`, either in both directions
+        (:math:`(r = s \\pm 1)` if undirected, or only forward in time :math:`(r = s + 1)`
+        if directed.
+
 
     .. [11] P. J. Mucha et al. (2010). Community Structure in Time-Dependent,
        Multiscale, and Multiplex Networks. Science, 328, 876--878.
        doi: `10.1126/science.1184819 <https://doi.org/10.1126/science.1184819>`__.
+
+    .. versionchanged:: 1.5
+
+        Couplings are counted once, instead of twice, in directed graphs.
 
     :param object TG: A :class:`~networkx_temporal.classes.TemporalGraph` object.
     :param communities: String (node attribute name), list of community assignments,

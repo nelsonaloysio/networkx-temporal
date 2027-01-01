@@ -13,9 +13,8 @@
 ## \[1.5\] - 29-12-2026
 
 ### Major changes
-- Argument `as_view` of `slice` defaults to `False` to iterate snapshot edges in O(E_t),
-  before O(E); pass `as_view=True` for the previous read-only views sharing node attributes
-  with the original graph.
+- Argument `as_view` of `slice` defaults to `False` and iterate edges in O(E_t), before O(E); pass
+  `as_view=True` for the previous read-only views sharing node attributes with the original graph.
 - Function `from_events` accepts `node_attrs` only as `{t: {node: attrs}}` (was a list with one
   element per event); other formats raise `TypeError`, as they may change the graph.
 - Function `modularity_spectral`: `weight` accepts only booleans; `weight=False` binarizes edges.

@@ -18,7 +18,7 @@ def from_unrolled(
     delta: None = None,
     multigraph: Optional[bool] = None,
 ) -> TemporalGraph:
-    """ Returns :class:`~networkx_temporal.classes.TemporalGraph` from unrolled graph.
+    """ Returns :class:`~networkx_temporal.classes.TemporalGraph` from an unrolled graph.
 
     Unrolled graphs are a static representation of temporal networks, where each node is suffixed
     with its temporal index (e.g., ``'a_0'``) and inter-slice edges are added to connect copies of
@@ -31,7 +31,7 @@ def from_unrolled(
     attributes; node labels are returned as strings. Snapshots without nodes are returned as empty
     graphs, up to the number of snapshots and ``index`` labels stored as graph attributes by
     :func:`~networkx_temporal.transform.to_unrolled`, if any, also kept in files (e.g., GraphML).
-    The temporal graph returned is a multigraph if ``UTG`` is one, unless ``multigraph`` is set.
+    The temporal graph returned is a multigraph if ``UTG`` is one if ``multigraph`` is unset.
 
     .. rubric:: Example
 
@@ -202,15 +202,14 @@ def to_unrolled(
 
     An unrolled temporal graph is a single graph containing all nodes and edges in all
     snapshots, plus time-adjacent node copies and edge couplings which connect these copies.
+    To restrict node additions to edge-based, linking :math:`u_{t}` and :math:`v_{t+\\delta}`
+    (with one undirected edge), set ``method='edges'``.
 
     If ``delta`` is set, edges are added between temporal nodes in sequential time steps,
     :math:`(u_{t}, v_{t+\\delta})`, and also :math:`(v_{t}, u_{t+\\delta})` if undirected,
     resulting in time series representations of temporal networks. Nodes in each snapshot have
     a temporal copy at its time step, For instance, ``delta=1`` and ``node_copies='all'`` return
-    the time-ordered graph [1]_ of a directed temporal graph (see example below).
-
-    To add only the nodes linked by edges instead, :math:`u_{t}` and :math:`v_{t+\\delta}`, with
-    undirected edges linked once, set ``method='edges'`` (as in versions up to 1.4.5).
+    the time-ordered graph [1]_ of a directed temporal graph (see example).
 
     Attributes set by this function start with ``utg_``: ``utg_coupling`` on inter-slice edges,
     ``utg_copy`` on node copies, and ``utg_node_index``; besides graph attributes ``utg_delta``,
@@ -237,7 +236,7 @@ def to_unrolled(
         >>> UTG = TG.to_directed().to_unrolled(delta=1, node_copies="all")
         >>> print(UTG)
 
-        DiGraph named 'UnrolledTemporalGraph' with 16 nodes and 22 edges
+        DiGraph named 'UnrolledDiGraph' with 16 nodes and 22 edges
 
         >>> print(nx.shortest_path(UTG, "A_0", "B_3"))
 
@@ -255,11 +254,7 @@ def to_unrolled(
 
     .. versionchanged:: 1.5
 
-        Follows the definition of Kim & Anderson (2012); attributes start with ``utg_``.
-
-    .. versionchanged:: 1.5
-
-        Argument ``delta`` accepts the key of an edge-level attribute.
+        Time-ordered graphs Kim & Anderson (2012); attributes renamed.
 
     :param TemporalGraph TG: Temporal graph object.
     :param str to: Package name to :func:`~networkx_temporal.classes.TemporalGraph.convert`

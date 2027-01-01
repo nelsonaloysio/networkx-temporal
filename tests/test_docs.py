@@ -338,7 +338,7 @@ def test_convert() -> None:
 
     log.info("Unrolled temporal graph: TG -> UTG")
     UTG = TG.to_unrolled(edge_couplings=True)
-    assert str(UTG) == "MultiDiGraph named 'UnrolledTemporalGraph' with 13 nodes and 16 edges"
+    assert str(UTG) == "MultiDiGraph named 'UnrolledMultiDiGraph' with 13 nodes and 16 edges"
 
     def draw_unrolled(UTG, **kwargs):
         return tx.draw(
@@ -370,7 +370,7 @@ def test_convert() -> None:
                   connectionstyle="arc3,rad=0.1",
                   title="Unrolled Temporal Graph ($\\delta=1$)")
 
-    UTG_delta_ = TG.to_unrolled(method="edges", delta=1)
+    UTG_delta_ = TG.to_unrolled(method="time_ordered", delta=1)
 
     node_color = [
         "#333" if UTG.has_node(n) else "tab:blue" for n in UTG_delta_.nodes()]
@@ -378,7 +378,7 @@ def test_convert() -> None:
     draw_unrolled(UTG_delta_,
                   node_color=node_color,
                   connectionstyle="arc3,rad=0.1",
-                  title="Unrolled Temporal Graph (method='edges', $\\delta=1$)")
+                  title="Unrolled Temporal Graph (method='time_ordered', $\\delta=1$)")
 
     fig, ax = plt.subplots(nrows=1, ncols=3, figsize=(8, 2))
 

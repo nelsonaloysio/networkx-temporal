@@ -73,6 +73,7 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_read_graph_name()
     test_index_interval()
     test_restored_aliases()
+    test_modularity_multislice_directed()
     test_unique_edges()
     test_degree_centrality()
     test_centralization()
@@ -93,6 +94,8 @@ def test_networkx_temporal(*args, **kwargs) -> None:
     test_events_multigraph()
     test_events_attrs()
     test_events_attrs_alignment()
+    test_unrolled_edges_default()
+    test_events_time()
     test_events_attrs_disk()
     test_slice_views()
     test_supra_adjacency_subgraph()
@@ -565,6 +568,17 @@ def test_restored_aliases() -> None:
     assert sorted(TG_.temporal_neighbors("a")) == sorted(TG_.all_temporal_neighbors("a")) == ["b", "c"]
 
 
+def test_modularity_multislice_directed() -> None:
+    log.info("test_modularity_multislice_directed")
+    labels = {"a": 0, "b": 0, "c": 1, "d": 1}
+    for directed in (True, False):
+        TG = tx.temporal_graph(t=2, directed=directed, multigraph=False)
+        for G in TG:
+            G.add_edges_from([("a", "b"), ("c", "d")])
+        # Couplings are counted once if directed, as edges, and twice otherwise.
+        assert tx.modularity_multislice(TG, [labels, labels]) == 0.75
+
+
 def test_unique_edges() -> None:
     log.info("test_unique_edges")
     for multigraph in (True, False):
@@ -895,10 +909,22 @@ def test_unrolled_graph():
                 for t, (a, b) in enumerate(zip(canon(TG, strip), canon(RTG, strip))):
                     nodes, edges = a
                     if method == "edges":
-                        # Nodes without copies at their time step are only restored from edges.
+                        # Nodes without copies at their time step are only restored from edges,
+                        # with the attributes of their next copy, or of its snapshot if in one.
                         linked = {n for pair, *_ in edges for n in pair}
-                        nodes = {n: d if f"{n}_{t}" in UTG else {} for n, d in nodes.items()
-                                 if f"{n}_{t}" in UTG or n in linked}
+                        kept = {}
+                        for n, d in nodes.items():
+                            if f"{n}_{t}" in UTG:
+                                kept[n] = d
+                            elif n in linked:
+                                r = next((r for r in range(t+1, horizon) if f"{n}_{r}" in UTG), None)
+                                if r is None:
+                                    kept[n] = {}
+                                elif r < len(TG) and n in TG[r]:
+                                    kept[n] = canon(TG, strip)[r][0][n]
+                                else:
+                                    kept[n] = d
+                        nodes = kept
                     assert nodes == b[0], f"t={t} nodes: {nodes} != {b[0]} ({config}, via={via})"
                     assert edges == b[1], f"t={t} edges: {edges} != {b[1]} ({config}, via={via})"
 
@@ -956,23 +982,26 @@ def test_unrolled_delta() -> None:
         return sorted((u, v) for u, v, c in UTG.edges(data="utg_coupling") if bool(c) == coupling)
 
     # Integer `delta`, including NumPy integers; `None` is the same as zero.
-    assert edges(tx.to_unrolled(TG, delta=np.int64(1))) == edges(tx.to_unrolled(TG, delta=1))
-    assert sorted(tx.to_unrolled(TG, delta=None).edges()) == sorted(tx.to_unrolled(TG).edges())
+    assert edges(tx.to_unrolled(TG, delta=np.int64(1), method="time_ordered")) == \
+        edges(tx.to_unrolled(TG, delta=1, method="time_ordered"))
+    assert sorted(tx.to_unrolled(TG, delta=None, method="time_ordered").edges()) == \
+        sorted(tx.to_unrolled(TG, method="time_ordered").edges())
     # Edge attribute as `delta`, with nodes in all snapshots coupled up to the largest value.
-    UTG = tx.to_unrolled(TG, delta="d")
+    UTG = tx.to_unrolled(TG, delta="d", method="time_ordered")
     assert edges(UTG) == [("a_0", "b_1"), ("b_1", "c_1"), ("c_2", "a_4")]
     assert edges(UTG, coupling=True) == [
         ("a_0", "a_2"), ("a_2", "a_4"), ("b_0", "b_1"), ("c_1", "c_2")]
     for node_copies in ("all", "fill", "persist"):
-        assert tx.to_unrolled(TG, delta="d", node_copies=node_copies).order() > UTG.order()
+        UTG_ = tx.to_unrolled(TG, delta="d", node_copies=node_copies, method="time_ordered")
+        assert UTG_.order() > UTG.order()
     # Undirected edges link both nodes to the later time step.
-    UTG = tx.to_unrolled(TG.to_undirected(), delta=1)
+    UTG = tx.to_unrolled(TG.to_undirected(), delta=1, method="time_ordered")
     assert UTG.has_edge("a_0", "b_1") and UTG.has_edge("b_0", "a_1")
     # Time-ordered graph as in Kim & Anderson (2012), from the example in their Table I.
     TG_ = tx.temporal_graph(t=3, directed=True, multigraph=False)
     for t, edges_ in enumerate(([("A", "C")], [("A", "D"), ("B", "D")], [("B", "D"), ("C", "D")])):
         TG_[t].add_edges_from(edges_ + [(v, u) for u, v in edges_])
-    UTG = tx.to_unrolled(TG_, delta=1, node_copies="all")
+    UTG = tx.to_unrolled(TG_, delta=1, node_copies="all", method="time_ordered")
     assert UTG.order() == 4 * (3 + 1) and UTG.size() == 4 * 3 + 2 * 5
     assert nx.shortest_path(UTG, "A_0", "B_3") == ["A_0", "A_1", "D_2", "B_3"]
     # Only nodes linked by edges are added with `method='edges'`, and undirected edges once.
@@ -1012,7 +1041,8 @@ def test_unrolled_delta() -> None:
     TG_[1].add_edge("b", "c")
     TG_[1].add_node("i")
     for couplings in (True, False):
-        UTG = tx.to_unrolled(TG_, edge_couplings=couplings, edge_attrs=True)
+        UTG = tx.to_unrolled(
+            TG_, edge_couplings=couplings, edge_attrs=True, method="time_ordered")
         UTG = tx.read_graph(BytesIO(tx.write_graph(UTG, format="gexf")), format="gexf")[0]
         assert "utg_snapshots" not in UTG.graph
         assert [(sorted(G), list(G.edges())) for G in tx.from_unrolled(UTG)] == [
@@ -1064,14 +1094,14 @@ def test_unrolled_delta() -> None:
             assert [list(G.edges(keys=True, data=True)) for G in R] == [
                 list(G.edges(keys=True, data=True)) for G in TG_]
     # Nodes not in snapshots are marked as copies, such as edge targets in later time steps.
-    UTG = tx.to_unrolled(TG_, delta=1)
+    UTG = tx.to_unrolled(TG_, delta=1, method="time_ordered")
     assert UTG.nodes["b_1"]["utg_copy"] and "utg_copy" not in UTG.nodes["a_0"]
     # Attributes are not kept by default.
-    UTG = tx.to_unrolled(TG_)
+    UTG = tx.to_unrolled(TG_, method="time_ordered")
     assert dict(UTG.nodes(data=True)) == {"a_0": {}, "b_0": {}, "i_0": {}, "d_1": {}}
     assert all(data == {} for *_, data in UTG.edges(data=True))
     # Attributes are kept if selected, as a string or list of strings.
-    UTG = tx.to_unrolled(TG_, node_attrs="color", edge_attrs=["w"])
+    UTG = tx.to_unrolled(TG_, node_attrs="color", edge_attrs=["w"], method="time_ordered")
     assert UTG.nodes["i_0"]["color"] == "red" and UTG.edges["a_0", "b_0", "k"] == {"w": 1}
     for attrs in (1, {"w": 1}):
         assert _raises(lambda: tx.to_unrolled(TG_, node_attrs=attrs), TypeError)
@@ -1371,7 +1401,7 @@ def test_events_attrs_alignment() -> None:
     node_attrs[0]["x"][0], edge_attrs["w"][0] = None, None
     assert TG[0].nodes["a"]["x"] == "a0" and TG[0].edges["a", "b", 0]["w"] == 1
 
-    # Node attributes per snapshot: isolates kept, times without edges skipped with a warning.
+    # Node attributes per snapshot: isolates kept, times without edges skipped without a warning.
     TG = tx.temporal_graph(t=3, multigraph=False)
     TG[0].add_edge("a", "b")
     TG[0].add_node("i")
@@ -1391,6 +1421,41 @@ def test_events_attrs_alignment() -> None:
         simplefilter("always")
         tx.from_events(events, multigraph=False, node_attrs=node_attrs)
     assert len(warnings) == 0
+
+
+def test_unrolled_edges_default() -> None:
+    log.info("test_unrolled_edges_default")
+    # Only nodes linked by edges are added by default.
+    TG = tx.temporal_graph(t=2, directed=True)
+    TG[0].add_edge("a", "b")
+    TG[0].add_nodes_from([("b", {"x": 1}), "i"])
+    UTG = tx.to_unrolled(TG, delta=1, node_attrs=True)
+    assert sorted(UTG) == ["a_0", "b_1"]
+    # Attributes of nodes without a copy at their time step are kept on the next one.
+    assert UTG.nodes["b_1"] == {"x": 1, "utg_copy": True}
+    assert dict(tx.from_unrolled(UTG)[0].nodes(data=True)) == {"a": {}, "b": {"x": 1}}
+    # A later node keeps its own attributes, which are also used for the previous step.
+    TG[1].add_edge("b", "c")
+    TG[1].add_node("b", x=2)
+    TG_ = tx.from_unrolled(tx.to_unrolled(TG, delta=1, node_attrs=True))
+    assert [G.nodes["b"] for G in TG_] == [{"x": 2}, {"x": 2}]
+
+
+def test_events_time() -> None:
+    log.info("test_events_time")
+    for delta, last in ((None, ()), (int, (1,)), (float, (0.0,))):
+        events = [("a", "b", t, *last) for t in (10, 20)]
+        for as_view in (False, True):
+            # Times are kept as index labels, not as an edge attribute.
+            TG = tx.from_events(events, as_view=as_view)
+            assert all(d == {} for G in TG for *_, d in G.edges(data=True))
+            assert TG.index[0] == "10" and "20" in TG.index
+    # Edge attributes named `time` are those of the graph.
+    TG = tx.temporal_graph(t=2, directed=True)
+    TG[0].add_edge("a", "b", time=10)
+    TG[1].add_edge("a", "b", time=30)
+    TG_ = tx.from_events(TG.to_events(edge_attrs=True))
+    assert [list(G.edges(data="time")) for G in TG_] == [[("a", "b", 10)], [("a", "b", 30)]]
 
 
 def test_events_attrs_disk() -> None:
@@ -1431,7 +1496,7 @@ def test_events_attrs_disk() -> None:
 
     # A single event, whose edge lasts up to the last snapshot with node attributes.
     assert len(tx.from_events([("a", "b", 0, 1)])) == 1
-    assert len(tx.from_events([("a", "b", 0, 1)], node_attrs={2: {"a": {"x": 1}}})) == 3
+    assert len(tx.from_events([("a", "b", 0, 1)], node_attrs={2: {"a": {"x": 1}}})) == 1
 
     # Events and node attributes from generators.
     ETG = tx.generators.dynamic_sbm(

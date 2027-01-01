@@ -161,11 +161,10 @@ def dynamic_stochastic_block_model(
 
     .. versionchanged:: 1.5
 
-
-
-        - Bernoulli sampling yields simple graphs, with self-loops :math:`lambda_ii/2` if undirected.
-        - Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``, including snapshots
-          ``t > 0`` of a sequence versus ``seed=n+t``.
+        - Bernoulli sampling yields simple graphs,
+          with expected self-loops :math:`\\lambda_{ii}/2` if undirected.
+        - Uses ``numpy.random.default_rng``;
+          graphs with the same ``seed`` differ if in a sequence.
 
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative

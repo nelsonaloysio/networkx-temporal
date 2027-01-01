@@ -127,11 +127,7 @@ def stochastic_block_model(
 
     .. versionchanged:: 1.5
 
-        Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
-
-    .. versionchanged:: 1.5
-
-        Returns an ``EventList`` if ``as_events=True``.
+        Uses ``numpy.random.default_rng``. Note outputs differ for a same ``seed``.
 
     :param B: Block matrix with edge probabilities (Bernoulli) or rates (Poisson) between
         communities. Must be symmetric for undirected graphs. If ``d`` is set, only relative

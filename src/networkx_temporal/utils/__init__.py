@@ -83,7 +83,7 @@ Utility functions and helpers for static and temporal graphs.
         >>> TG = tx.example_sbm_graph()
         >>> print(TG)
 
-    TemporalMultiGraph (t=3) with 75 nodes and 620 edges
+        TemporalMultiGraph (t=3) with 75 nodes and 620 edges
 
     .. code-block:: python
 
@@ -91,8 +91,8 @@ Utility functions and helpers for static and temporal graphs.
         >>> TG_igraph
 
         [<igraph.Graph at 0x132ea8050>,
-        <igraph.Graph at 0x132ea8170>,
-        <igraph.Graph at 0x132ea8290>]
+         <igraph.Graph at 0x132ea8170>,
+         <igraph.Graph at 0x132ea8290>]
 
     Or converting the static graph obtained aggregating all snapshots after calling
     :func:`~networkx_temporal.transform.to_static`:

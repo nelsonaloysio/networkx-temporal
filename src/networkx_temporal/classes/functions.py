@@ -307,8 +307,12 @@ def isolates(
 ) -> Iterator:
     """ Returns iterator of nodes without edges.
 
-    For a static graph, as in NetworkX. For a temporal graph, by default, one list of isolates
-    per snapshot, as in :func:`~networkx_temporal.classes.TemporalGraph.neighbors`.
+    If a static graph, calls
+    `isolates <https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.isolate.isolates.html>`__
+    from NetworkX.
+    If a temporal graph, returns by default an iterator with a list of isolates per snapshots;
+    if ``how='any'``, returns a single sequence of isolates in at least one snapshots;
+    or if ``how='all'``, returns a single sequence of isolates in all snapshots.
 
     .. rubric:: Example
 

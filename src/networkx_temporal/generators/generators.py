@@ -354,10 +354,6 @@ def generate_degree_vector(
 
         Uses ``numpy.random.default_rng``; outputs differ for a same ``seed``.
 
-    .. versionchanged:: 1.5
-
-        Accepts a size of zero (returns ``[]``) and checks ``alpha > 1``.
-
     :param nodes: An ``int`` with the number of nodes in the network
         or a ``list`` with the number of nodes in each community (their sizes).
     :param min_degree: Minimum node degree. Defaults to ``1``.

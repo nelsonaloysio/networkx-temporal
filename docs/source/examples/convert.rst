@@ -345,7 +345,7 @@ graph with :func:`~networkx_temporal.classes.TemporalGraph.to_unrolled`:
    >>> UTG = TG.to_unrolled()  # edge_couplings=True (default)
    >>> print(UTG)
 
-   MultiDiGraph named 'UnrolledTemporalGraph' with 13 nodes and 16 edges
+   MultiDiGraph named 'UnrolledMultiDiGraph' with 13 nodes and 16 edges
 
 Let's draw the resulting graph with original nodes in red, copies in black, and dotted edge couplings:
 
